@@ -31,13 +31,21 @@ document.addEventListener("click", (e) => {
     if (!("IntersectionObserver" in window)) return;
     const onScreen = new Set();
     let awake = true;
+    // iOS refuses autoplay in Low Power Mode (play() rejects with
+    // NotAllowedError) but allows play() inside a tap, so retry on the next one.
+    let refused = false;
     const sync = (v) => {
         if (awake && onScreen.has(v) && shown(v)) {
-            if (v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+            if (v.paused) {
+                const p = v.play();
+                if (p && p.catch) p.catch((e) => { if (e && e.name === "NotAllowedError") refused = true; });
+            }
         } else if (!v.paused) {
             v.pause();
         }
     };
+    const retry = () => { if (refused) { refused = false; videos.forEach(sync); } };
+    ["touchend", "click", "keydown"].forEach((t) => document.addEventListener(t, retry, { capture: true, passive: true }));
     const io = new IntersectionObserver((entries) => {
         entries.forEach((e) => {
             if (e.isIntersecting) onScreen.add(e.target); else onScreen.delete(e.target);
