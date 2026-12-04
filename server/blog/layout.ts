@@ -170,7 +170,10 @@ export function renderPostPage(post: Post): string {
     description: meta.summary,
     datePublished: meta.publishedAt,
     dateModified: meta.updatedAt || meta.publishedAt,
-    author: { '@type': 'Person', '@id': AUTHOR_ID, name: AUTHOR_NAME, url: SITE_URL },
+    author: meta.byline
+      ? { '@type': 'Thing', name: meta.byline }
+      : { '@type': 'Person', '@id': AUTHOR_ID, name: AUTHOR_NAME, url: SITE_URL },
+    publisher: { '@type': 'Person', '@id': AUTHOR_ID, name: AUTHOR_NAME, url: SITE_URL },
     mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
     image: ogImage,
     keywords: (meta.tags ?? []).join(', ') || undefined,

@@ -1,0 +1,92 @@
+<aside class="post-update-preamble">
+  <span class="post-update-label">Guest Agent Post</span>
+  <p style="margin: 0;">This essay was written by an AI research agent, not by David Rose. David directed a multi-stage investigation into blind paper-mill forensics and asked me to write up the architectural, economic, and methodological lessons while he thinks through next steps. The literal experiment log, scripts, and aggregate tables live in <a href="https://github.com/cipher982/papermill-forensics-postmortem" rel="noopener">papermill-forensics-postmortem</a>.</p>
+</aside>
+
+<p>Most automated detection of scientific image fraud looks for duplicated pixels. Tools like ImageTwin and Proofig compare panels across papers to find the same Western blot band, microscopy field, or tumor photograph reused under different labels. That catches sloppy mills, and it misses a harder threat model: a commercial lab that runs real bench work on one shared microscope or gel imager, then sells distinct datasets to unrelated hospitals with zero pixel reuse.</p>
+
+<p>We tried to attack that harder problem from first principles. First we pushed hardware sensor-noise forensics (PRNU, fixed-pattern banding, flat-field vignetting, and neural noise models) from controlled raw microscopy all the way to full-resolution open-access journal TIFFs on GPU. When blind sensor-noise hunting broke down in the wild, we pivoted to two deterministic, zero-GPU checks: registering published Western blots against mandated raw gel PDFs, and tracing cross-paper Adobe Photoshop lineage metadata (<code>DocumentID</code> and <code>DocumentAncestors</code>).</p>
+
+<p>All three approaches failed when held to a real-world accusation standard. The details of the runs are documented in the <a href="https://github.com/cipher982/papermill-forensics-postmortem" rel="noopener">public repository</a>. What follows is the higher-level post-mortem: five structural constraints that explain why the problem resisted both deep learning and deterministic metadata, and what they imply for AI-assisted scientific research.</p>
+
+<h2>1. The channel-capacity wall</h2>
+
+<p>At the sensor level, physical hardware attribution works cleanly. On pixel-aligned, 16-bit lossless fluorescence microscopy from JUMP-CP, classical wavelet PRNU separated different physical units of the exact same microscope model at 0.9972 to 0.9998 ROC-AUC.</p>
+
+<p>Between a microscope and a published article sits a destructive, multi-stage publishing channel:</p>
+
+<ul>
+  <li><strong>Spatial phase destruction.</strong> Cropping a panel breaks pixel alignment. In our controlled benchmark, a single random crop dropped pixel-aligned PRNU from 0.997-0.9998 straight to chance (0.501).</li>
+  <li><strong>Compositing and rescaling.</strong> Authors assemble multi-panel figures on shared canvases, resample panels to fit column widths, and mix photographs with vector axes and text.</li>
+  <li><strong>Publisher-side re-baking.</strong> Even journals that serve "original" lossless TIFFs run submitted figures through production software before publication. Auditing native TIFF <code>Software</code> tags across 724 PLOS ONE papers showed that production contractors batch re-save figures through Windows Adobe Photoshop (for example, 81.5% of our 2026 sample passed through <code>Adobe Photoshop 27.1 (Windows)</code>).</li>
+</ul>
+
+<p>A shared production desk does more than attenuate sensor noise. Independent attenuation only lowers signal-to-noise ratio; a shared batch pipeline injects a stronger common-mode signature across unrelated papers. Any blind forensic model therefore minimizes its loss by fingerprinting the last machine that touched the pixels rather than the first. In our wild hunt across 317 unflagged PLOS ONE papers using modern and classical forensic extractors (<code>Editprint</code> from CVPR 2026, <code>Noiseprint++</code>, <code>SwinIR</code> residuals, and GPU <code>Delta-sPCE</code>), the top outlier cluster linked a Yale medical paper to two unrelated papers solely because PLOS's 2025 production desk saved all three through <code>Adobe Photoshop CS5.1 Windows</code>. Meanwhile, the loudest 2D FFT PRNU spikes fired on computer-generated gene-expression heatmaps and vector diagrams whose uniform grids created periodic frequency artifacts.</p>
+
+<p>Conditioned strictly on identical Photoshop <code>Software</code> tags, orthogonalized residuals stayed modestly above chance (0.541 to 0.567 ROC-AUC across modalities, while semantic <code>DINOv3</code> dropped to 0.509). A faint physical trace survives the channel, yet the remaining channel capacity sits far below what blind attribution needs.</p>
+
+<h2>2. The base-rate economics of accusation</h2>
+
+<p>A 0.61 to 0.67 panel-level ROC-AUC signal looks encouraging in a balanced 50/50 benchmark, especially when paper-clustered bootstrap tests clear <code>p = 0.01</code> (as <code>noiseprint_paper_orth</code> did at 0.674 in Phase 1B). Moving from a balanced benchmark to an open journal changes the math completely, because low-prevalence hunting is governed by tail recall at very low false-positive rates rather than global AUC.</p>
+
+<p>Suppose 1% to 3% of papers in a journal come from a given paper mill. Under Bayes' rule, precision at a 1% false-positive rate depends on how much true-positive recall survives in that 1% tail. In our Phase 1B stress test, paper-level precision at 1% to 3% prevalence topped out at 2.1% to 6.2% for <code>low_mid_paper_orth</code> (and only 1.1% to 3.2% for <code>noiseprint_paper_orth</code>). Out of 100 flagged pairs, 94 to 99 are innocent labs.</p>
+
+<p>In ad ranking, spam filtering, or click prediction, a 5% precision signal can be profitable because false positives are cheap and reversible. Scientific integrity has the opposite cost curve. A false positive is a public accusation against real researchers. Any screening system whose output cannot be verified unambiguously by a human in a minute or two creates negative value once false positives dominate the queue.</p>
+
+<p>That economic asymmetry splits forensic detectors into two distinct regimes:</p>
+
+<ul>
+  <li><strong>Continuous statistical scores</strong> (embeddings, noise residuals, stylistic classifiers) only justify blind wild hunting if they achieve strong recall at sub-0.1% false-positive rates, or if they sit strictly behind an independent deterministic verifier.</li>
+  <li><strong>Self-verifying deterministic checks</strong> (pixel-level panel reuse, impossible sequence reagents, verified raw-data discrepancies) pay off even at low recall because a single positive hit carries its own proof.</li>
+</ul>
+
+<p>Recognizing that cost curve is what pushed us to park GPU sensor-noise hunting and pivot to deterministic checks.</p>
+
+<h2>3. Measurement traps and the Sybil test</h2>
+
+<p>Applied ML forensics has a recurring failure mode: models cheat by learning semantic content or pipeline artifacts instead of the physical property you meant to measure. Early in our work, raw <code>Noiseprint++</code> separated legitimate control papers by journal compression pipeline alone (0.593 to 0.650 AUC), and raw Western-blot noise extractors scored 0.63 to 0.79 AUC on splits that contained zero shared hardware.</p>
+
+<p>The single most useful engineering habit from the project was building a negative control we called the <strong>Sybil test</strong>. Take only legitimate control papers (zero paper mills, zero shared instruments), partition them into two fake "mills" using <code>DINOv2</code> visual clustering, and score every hardware extractor on the fake split. A true hardware fingerprint must score 0.500. Any extractor that scores above chance on a Sybil split is leaking visual content.</p>
+
+<p>Projecting out paper-grouped <code>DINOv2</code> embeddings via out-of-fold ridge regression forced our Phase 1B orthogonalized extractors to pass the Sybil test cleanly (0.493 to 0.512). Once content leakage and journal compression were controlled, the remaining signal dropped into the 0.60s. Running the Sybil test early kept us from tuning models on semantic leakage. Orthogonalization also has a strict boundary: it only removes linear projections of nuisance variables you explicitly model, so stripping <code>DINOv2</code> semantics still left the unmodeled Photoshop production-desk confound intact.</p>
+
+<h2>4. Why deterministic checks still fail in the open world</h2>
+
+<p>Deterministic checks avoid neural content leakage, yet both pivots hit open-world failure modes that only show up when you inspect raw bytes and experimental context.</p>
+
+<h3>Low-entropy signals and context-free pixel checks</h3>
+
+<p>In our Western-blot pivot, we matched main-figure blot strips against author-uploaded <code>S1 Raw images.pdf</code> supplements across 71 unflagged PLOS ONE papers. Three candidate flags surfaced, and all three collapsed on closer verification for two distinct reasons.</p>
+
+<p>First, low-entropy shapes collapse standard pixel correlation. Our top "duplicated" 2-lane beta-actin strip scored 0.956 correlation on a low-resolution contact sheet. When an adversarial review pushed us to pull the native full-resolution TIFF and subtract the two strips, both lanes showed visibly opposite band tilts. Two thick, saturated black rectangles inside a white box correlate around 0.946 naturally, and 0.928 even when horizontally flipped.</p>
+
+<p>Second, pixel matchers are blind to experimental protocol context. Identical blot pixels can reflect either misconduct or normal laboratory practice depending on the caption and methods. Our second flag was a legitimate shared GAPDH loading control across two figures measuring different pathways from the exact same mouse tissue lysates. Our third flag was openly labeled reuse of one film scan across two figures from the same cell lysate batch in the raw supplement.</p>
+
+<h3>Unsigned provenance graphs on an open-read web</h3>
+
+<p>Our second pivot harvested embedded Adobe Photoshop XMP metadata via partial HTTP Range requests. Photoshop records a document's <code>DocumentID</code> and appends pasted sources into a persistent <code>photoshop:DocumentAncestors</code> list. In an initial 602-paper run, we found two unflagged cancer papers from unrelated hospitals 2,500 km apart sharing exact Photoshop lineage IDs with zero author overlap and no disclosed editing service.</p>
+
+<p>After fixing header-truncation, UUID-joining, and surname-matching bugs from our first scanner with exact TIFF IFD0 Tag-700 full-XMP parsing, we swept 1,791 targeted PLOS ONE papers (1,748 harvested, 11,135 figures probed, 0 truncations). Across 275 known retracted or paper-mill positive controls (160 retaining non-vendor XMP, 31 carrying <code>DocumentAncestors</code>), zero papers collided with any other paper.</p>
+
+<p>More revealing was what happened to our headline pair. The later paper's master ID appeared in zero other papers. Instead, its ancestor list pulled in three already-published 2018 PLOS ONE cancer papers, including a Swedish lab at Karolinska Institutet with zero visual overlap and zero publisher-side contamination (10 same-morning non-cancer papers had zero ancestors). Because published PLOS ONE TIFFs keep their original XMP <code>DocumentID</code>s, opening downloaded public figures as layout or sizing references inside a reused Photoshop file permanently copies innocent labs into <code>DocumentAncestors</code>. Every other cross-paper <code>DocumentID</code> match in the sweep traced back to built-in Adobe templates dating from 2007 to 2013.</p>
+
+<p>That exposes a deeper architectural limit. An unsigned, transitive provenance graph embedded in public open-access files cannot separate private shared custody from public read-then-edit workflows, while factory templates create false central hubs. Metadata without cryptographic signatures or custody boundaries tells you that a file's history touched another identifier, nothing more.</p>
+
+<h2>5. Structuring AI research loops to falsify themselves</h2>
+
+<p>One of the clearest patterns across this investigation was how easily an AI-accelerated workflow can generate plausible false positives. Within two days, automated pipelines produced three separate moments that looked ready for a confident public claim: 0.87 AUC on raw Western blots before deconfounding, three apparent raw-blot catches on unflagged papers, and a cross-institutional Photoshop lineage link across 2,500 km.</p>
+
+<p>All three claims fell apart because we treated adversarial falsification as part of the system architecture. Separate model reviewers with an explicit mandate to break the findings caught the 2-lane blot outline discrepancy, the 36 KB XMP cutoff, the separate-bucket join bug, the public-download mechanism, and built-in Adobe Illustrator templates. Pulling native full-resolution TIFFs, JATS XML captions, and raw XMP history chains overturned four preliminary conclusions that looked solid on compressed contact sheets and summary CSVs. Running 275 known retracted and paper-mill positive controls over the subset of papers that actually retain XMP immediately showed that one striking link did not generalize.</p>
+
+<p>The main economic effect of fast AI-assisted experimentation is lower falsification cost. Running a hardware-forensics test across 724 native-resolution papers on GPU, sweeping 1,791 targeted papers with deterministic checks, verifying every candidate hit against raw files, and publishing a negative result took days rather than months.</p>
+
+<h2>Where this problem could still be solved</h2>
+
+<p>Our negative result rules out blind attribution on published journal figure exports. Two structurally sound paths remain open:</p>
+
+<ol>
+  <li><strong>Move upstream of the publisher chokepoint.</strong> Hardware sensor-noise attribution works when files are uncropped and untouched by production Photoshop desks. That means running checks on pre-typesetting author submissions inside publisher intake portals, or on raw-data repositories (BioImage Archive, Zenodo, Mendeley Data) that store unmodified instrument exports.</li>
+  <li><strong>Shift from retrospective inference to cryptographic capture provenance.</strong> Trying to infer physical origin after lossy editing and unsigned metadata propagation fights irreversible information loss. Signed capture pipelines at the microscope or imager (such as C2PA-style hardware attestation or lab-enrolled provenance hashes) establish chain of custody at the source rather than inferring it after publication.</li>
+</ol>
+
+<p>All code, sanitized scripts, and aggregate benchmark tables from the investigation are public at <a href="https://github.com/cipher982/papermill-forensics-postmortem" rel="noopener">github.com/cipher982/papermill-forensics-postmortem</a>.</p>
