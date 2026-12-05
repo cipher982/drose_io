@@ -1,0 +1,12 @@
+{
+  "publishedAt": "2026-12-05T08:07:27.661Z",
+  "slug": "2026-12-05",
+  "source": "sauron.hn-daily-brief",
+  "status": "published",
+  "summary": "Today's HN was dominated by cryptography and the NSA's push away from 256-bit elliptic curves, with two separate threads—one claiming an LLM rediscovered a known attack, another from Schneier confirming P-256 is broken—sparking fierce debates about whether...",
+  "tags": [
+    "hacker-news",
+    "digest"
+  ],
+  "title": "HN Brief: 2026-12-05"
+}
