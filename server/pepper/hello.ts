@@ -12,6 +12,7 @@ import { join } from 'path';
 import { getDay, sitePulse, describePulse, countVisitor } from './day';
 import { safePage } from './conversation';
 import { marksBy, changesSince } from './world';
+import { authHeaders, chatCompletionsUrl, extractJsonObject, fastModel, isModelConfigured, providerExtras } from './llm';
 
 // What Pepper said to anyone lately, so everyone does not get the same line.
 let recentThoughts: string[] = [];
@@ -293,7 +294,7 @@ export async function handleHello(c: Context) {
   remember(memory, body?.referrer, page);
   countVisitor();
 
-  if (!Bun.env.OPENAI_API_KEY || limited(vid, ip)) {
+  if (!isModelConfigured() || limited(vid, ip)) {
     await saveMemory(memory).catch(e => console.error('pepper hello: memory write failed', e));
     return c.json({ thought: null });
   }
@@ -318,11 +319,12 @@ export async function handleHello(c: Context) {
   });
   const started = Date.now();
   try {
-    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    const res = await fetch(chatCompletionsUrl(), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Bun.env.OPENAI_API_KEY}` },
+      headers: authHeaders(),
       body: JSON.stringify({
-        model: Bun.env.PEPPER_MODEL || 'gpt-5.2',
+        model: fastModel(),
+        ...providerExtras('low'),
         messages: [{ role: 'system', content: HELLO_SYSTEM }, { role: 'user', content: prompt }],
         response_format: {
           type: 'json_schema',
@@ -331,9 +333,9 @@ export async function handleHello(c: Context) {
       }),
       signal: AbortSignal.timeout(10_000),
     });
-    if (!res.ok) throw new Error(`openai ${res.status}`);
+    if (!res.ok) throw new Error(`llm ${res.status}`);
     const data = await res.json();
-    let thought = String(JSON.parse(data.choices?.[0]?.message?.content || '{}').thought || '').trim();
+    let thought = String(extractJsonObject(data.choices?.[0]?.message?.content)?.thought || '').trim();
     if (thought.length > 80) thought = thought.slice(0, thought.lastIndexOf(' ', 80) > 40 ? thought.lastIndexOf(' ', 80) : 80);
     if (!thought) return c.json({ thought: null });
     recentThoughts = [...recentThoughts, thought].slice(-20);

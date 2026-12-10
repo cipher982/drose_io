@@ -14,6 +14,7 @@ import { publishedPosts } from '../blog/loader';
 import { read, allVisitorIds } from './conversation';
 import { getFleet, peekFleet, describeFleet } from './fleet';
 import { project, needs } from './world';
+import { authHeaders, chatCompletionsUrl, extractJsonObject, fastModel, isModelConfigured, providerExtras } from './llm';
 
 export type Activity = 'walk' | 'sit' | 'idle' | 'lie' | 'alert';
 export interface Day {
@@ -166,19 +167,20 @@ async function writeDay(): Promise<Day> {
     'visitors arrive from every timezone, so keep the mood about your day, not about it being night for everyone',
     describePulse(pulse),
   ].join('\n');
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+  const res = await fetch(chatCompletionsUrl(), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Bun.env.OPENAI_API_KEY}` },
+    headers: authHeaders(),
     body: JSON.stringify({
-      model: Bun.env.PEPPER_MODEL || 'gpt-5.2',
+      model: fastModel(),
+      ...providerExtras('low'),
       messages: [{ role: 'system', content: DAY_SYSTEM }, { role: 'user', content: user }],
       response_format: { type: 'json_schema', json_schema: DAY_SCHEMA },
     }),
     signal: AbortSignal.timeout(20_000),
   });
-  if (!res.ok) throw new Error(`openai ${res.status}`);
+  if (!res.ok) throw new Error(`llm ${res.status}`);
   const data = await res.json();
-  const raw = JSON.parse(data.choices?.[0]?.message?.content || '{}');
+  const raw = extractJsonObject(data.choices?.[0]?.message?.content) || {};
   return {
     mood: String(raw.mood || '').slice(0, 80),
     statuses: {
@@ -195,7 +197,7 @@ async function writeDay(): Promise<Day> {
 /** The current day, refreshed in the background; never blocks on the model. */
 export function getDay(): Day {
   const fresh = day && Date.now() - day.at < TTL;
-  if (!fresh && !pending && Bun.env.OPENAI_API_KEY) {
+  if (!fresh && !pending && isModelConfigured()) {
     pending = writeDay()
       .then(d => (day = d))
       .catch(e => { console.error('pepper day failed:', e); return day || fallbackDay(); })

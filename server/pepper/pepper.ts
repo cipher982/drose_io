@@ -14,6 +14,9 @@ import { publishedPosts } from '../blog/loader';
 import type { Entry } from './conversation';
 import { ITEMS, COLORS, ROOF_STYLES, IDEA_TARGETS, DECOR, isItem, isColor, type Item, type Color, type IdeaTarget } from './world';
 import { PEPPER_TOOL_DEFS, runPepperTool, traceForTool, type ToolTrace } from './tools';
+import { authHeaders, chatCompletionsUrl, chatModel, extractJsonObject, isModelConfigured, providerExtras } from './llm';
+
+export { isModelConfigured };
 
 export const EMOTES = ['idle', 'happy', 'curious', 'proud', 'sleepy', 'excited', 'working', 'thinking'] as const;
 export type Emote = typeof EMOTES[number];
@@ -163,7 +166,7 @@ SAFETY
 PUBLIC SITE KNOWLEDGE
 ${siteKnowledge()}
 
-Respond with JSON only matching the schema.`;
+Respond with JSON only (no markdown fences) unless calling a tool: {"say": string, "options": string[], "relay": null | {"message": string, "summary": string}, "contact_email": string | null, "world": null | {"action": "give", "item": string, "color": string | null} | {"action": "idea", "target": string, "value": string}, "emote": null | "idle" | "happy" | "curious" | "proud" | "sleepy" | "excited" | "working" | "thinking", "cards": [{"title": string, "subtitle": string, "url": string, "kind": "post" | "project" | "digest" | "repo"}], "highlight": null | "about" | "writing" | "projects" | "g55" | "longhouse" | "rayban" | "hdrpop" | "floodmap"}`;
 
 const LABEL = { visitor: 'VISITOR', pepper: 'PEPPER', david: 'DAVID' } as const;
 
@@ -256,10 +259,6 @@ const SCHEMA = {
 
 // ---- model call -------------------------------------------------------------
 
-export function isModelConfigured(): boolean {
-  return !!Bun.env.OPENAI_API_KEY;
-}
-
 function safeCardUrl(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const s = raw.trim();
@@ -320,7 +319,7 @@ function sanitizeWorld(w: any): WorldAction | null {
   return null;
 }
 
-const MAX_TOOL_ROUNDS = 3;
+const MAX_TOOL_ROUNDS = 2;
 
 export async function askPepper(
   entries: Entry[],
@@ -335,35 +334,45 @@ export async function askPepper(
     ...historyForModel(entries),
   ];
 
+  const callModel = async (allowTools: boolean, enforceSchema: boolean) => {
+    const body: Record<string, unknown> = {
+      model: chatModel(),
+      messages,
+      ...providerExtras('low'),
+    };
+    if (allowTools) {
+      body.tools = PEPPER_TOOL_DEFS;
+      body.tool_choice = 'auto';
+    }
+    if (enforceSchema) {
+      body.response_format = { type: 'json_schema', json_schema: SCHEMA };
+    }
+    const res = await fetch(chatCompletionsUrl(), {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`llm ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    const data = await res.json();
+    return data.choices?.[0]?.message;
+  };
+
   try {
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
       const allowTools = round < MAX_TOOL_ROUNDS;
-      const body: Record<string, unknown> = {
-        model: Bun.env.PEPPER_MODEL || 'gpt-5.2',
-        messages,
-        response_format: { type: 'json_schema', json_schema: SCHEMA },
-      };
-      if (allowTools) {
-        body.tools = PEPPER_TOOL_DEFS;
-        body.tool_choice = 'auto';
-      }
-
-      const res = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Bun.env.OPENAI_API_KEY}` },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-      if (!res.ok) throw new Error(`openai ${res.status}: ${(await res.text()).slice(0, 300)}`);
-      const data = await res.json();
-      const msg = data.choices?.[0]?.message;
+      // Do not combine tools + json_schema simultaneously: OpenRouter/DeepSeek
+      // structured-output grammars suppress tool_calls when both are sent.
+      const msg = await callModel(allowTools, !allowTools);
 
       if (allowTools && Array.isArray(msg?.tool_calls) && msg.tool_calls.length > 0) {
-        messages.push({
+        const assistantMsg: Record<string, unknown> = {
           role: 'assistant',
           content: msg.content ?? null,
           tool_calls: msg.tool_calls,
-        });
+        };
+        if (msg.reasoning_details) assistantMsg.reasoning_details = msg.reasoning_details;
+        messages.push(assistantMsg);
         for (const call of msg.tool_calls.slice(0, 3)) {
           const fnName = String(call?.function?.name || '');
           let args: Record<string, any> = {};
@@ -384,7 +393,22 @@ export async function askPepper(
         continue;
       }
 
-      return sanitizeReply(JSON.parse(msg?.content || '{}'));
+      const parsed = extractJsonObject(msg?.content);
+      if (parsed && typeof parsed.say === 'string') {
+        return sanitizeReply(parsed);
+      }
+
+      // If a tool-enabled round answered in plain prose instead of JSON, format
+      // it into the strict JSON schema in one clean pass (no tools).
+      if (allowTools && typeof msg?.content === 'string' && msg.content.trim()) {
+        messages.push({ role: 'assistant', content: msg.content });
+        messages.push({ role: 'user', content: '[server: return your reply above as valid JSON matching the schema only.]' });
+        const fixed = await callModel(false, true);
+        const fixedParsed = extractJsonObject(fixed?.content);
+        if (fixedParsed) return sanitizeReply(fixedParsed);
+        return sanitizeReply({ say: msg.content });
+      }
+      return sanitizeReply(parsed || {});
     }
     return sanitizeReply({});
   } finally {
