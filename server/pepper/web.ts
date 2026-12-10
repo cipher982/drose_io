@@ -18,7 +18,8 @@ import type { Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
 import { append, read, messages, getVisitor, ensureVisitor, visitorByToken, isValidVisitorId, isValidEmail, safePage } from './conversation';
-import { askPepper, isModelConfigured } from './pepper';
+import { askPepper, isModelConfigured, type PepperReply } from './pepper';
+import type { ToolTrace } from './tools';
 import { relayToDavid, recordContact, connectLive } from './deliver';
 import { handleEmailWebhook } from './email';
 import { handleTelegramWebhook, deepLink } from './telegram';
@@ -115,11 +116,17 @@ async function remembered(id: string): Promise<string[]> {
   return lines;
 }
 
-async function situation(id: string, page: string): Promise<string> {
+function safeSection(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim().replace(/[^a-zA-Z0-9 .,'_-]/g, '').slice(0, 60);
+  return s || null;
+}
+
+async function situation(id: string, page: string, section?: string | null): Promise<string> {
   const v = getVisitor(id);
   return [
     'SITUATION (from the server, not the visitor):',
-    `- visitor is on page: ${page}`,
+    `- visitor is on page: ${page}${section ? ` (looking near: ${section})` : ''}`,
     `- server time: ${new Date().toUTCString()}`,
     `- notes already carried to david: ${read(id).filter(e => e.kind === 'relay' && e.status === 'sent').length}`,
     `- visitor email on file: ${v?.email ? 'yes' : 'no'}`,
@@ -138,31 +145,48 @@ async function situation(id: string, page: string): Promise<string> {
 
 // ---- chat -------------------------------------------------------------------
 
-app.post('/chat', async (c) => {
-  const body = await c.req.json().catch(() => null);
+interface ChatTurnResult {
+  status: 200 | 400 | 429 | 502 | 503;
+  payload: Record<string, unknown>;
+}
+
+async function runChatTurn(
+  c: Context,
+  body: any,
+  onTrace?: (trace: ToolTrace) => void,
+): Promise<ChatTurnResult> {
   const id = String(body?.visitorId || '');
   const text = String(body?.text || '').trim();
   const page = safePage(body?.page);
+  const section = safeSection(body?.section);
   const via = body?.via === 'option' ? 'option' : 'web';
 
-  if (!isValidVisitorId(id)) return c.json({ error: 'invalid visitorId' }, 400);
-  if (!text || text.length > 1000) return c.json({ error: 'text must be 1-1000 characters', say: "that's a lot for a small dog. can you keep it under 1000 characters? *tilt*" }, 400);
+  if (!isValidVisitorId(id)) return { status: 400, payload: { error: 'invalid visitorId' } };
+  if (!text || text.length > 1000) return { status: 400, payload: { error: 'text must be 1-1000 characters', say: "that's a lot for a small dog. can you keep it under 1000 characters? *tilt*" } };
   if (limited(`ip:${clientIp(c)}`, 60) || limited(`v:${id}`, 20)) {
-    return c.json({ error: 'rate limited', say: "whoa, slow down! my paws can't type that fast *pant*" }, 429);
+    return { status: 429, payload: { error: 'rate limited', say: "whoa, slow down! my paws can't type that fast *pant*" } };
   }
 
   append(id, { kind: 'message', from: 'visitor', text, ts: Date.now(), via });
   // Failures still answer in Pepper's voice, and the answer is kept so a
   // reload shows the same conversation the visitor saw.
-  const fail = (status: 502 | 503, say: string) => {
+  const fail = (status: 502 | 503, say: string): ChatTurnResult => {
     append(id, { kind: 'message', from: 'pepper', text: say, ts: Date.now() });
-    return c.json({ error: status === 503 ? 'unavailable' : 'model failed', say }, status);
+    return { status, payload: { error: status === 503 ? 'unavailable' : 'model failed', say } };
   };
   if (!isModelConfigured() || !modelBudgetLeft()) return fail(503, "my nose isn't working right now. try again in a bit? *yawn*");
 
-  let reply;
+  const traces: ToolTrace[] = [];
+  let reply: PepperReply;
   try {
-    reply = await askPepper(read(id), await situation(id, page));
+    reply = await askPepper(read(id), await situation(id, page, section), {
+      visitorId: id,
+      page,
+      onTrace: (t) => {
+        traces.push(t);
+        onTrace?.(t);
+      },
+    });
   } catch (error) {
     console.error('pepper chat failed:', error);
     return fail(502, 'i lost my train of thought. say that again? *tilt*');
@@ -204,14 +228,42 @@ app.post('/chat', async (c) => {
 
   append(id, { kind: 'message', from: 'pepper', text: reply.say, ts: Date.now(), options: reply.options });
   const email = getVisitor(id)?.email || null;
-  return c.json({
-    say: reply.say,
-    options: reply.options,
-    relay: relayStatus ? { status: relayStatus } : null,
-    askContact: relayStatus === 'sent' && !email,
-    telegramLink: relayStatus === 'sent' ? deepLink(ensureVisitor(id).token) : null,
-    contactEmail: email,
-    world: worldResult ? { ...worldResult, state: publicWorld(id) } : null,
+  return {
+    status: 200,
+    payload: {
+      say: reply.say,
+      options: reply.options,
+      relay: relayStatus ? { status: relayStatus } : null,
+      askContact: relayStatus === 'sent' && !email,
+      telegramLink: relayStatus === 'sent' ? deepLink(ensureVisitor(id).token) : null,
+      contactEmail: email,
+      world: worldResult ? { ...worldResult, state: publicWorld(id) } : null,
+      emote: reply.emote,
+      cards: reply.cards,
+      highlight: reply.highlight,
+      traces,
+    },
+  };
+}
+
+app.post('/chat', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const { status, payload } = await runChatTurn(c, body);
+  return c.json(payload, status);
+});
+
+app.post('/chat/stream', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  c.header('X-Accel-Buffering', 'no');
+  c.header('Cache-Control', 'no-cache');
+  return streamSSE(c, async (stream) => {
+    const result = await runChatTurn(c, body, (trace) => {
+      stream.writeSSE({ event: 'trace', data: JSON.stringify(trace) }).catch(() => {});
+    });
+    await stream.writeSSE({
+      event: 'done',
+      data: JSON.stringify({ status: result.status, ...result.payload }),
+    }).catch(() => {});
   });
 });
 

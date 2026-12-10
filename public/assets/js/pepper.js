@@ -1,54 +1,84 @@
 /**
- * Pepper - David's dog, living in a small home in the corner of drose.io.
+ * Pepper - David's dog, living in a glass habitat in the corner of drose.io.
  *
- * One component, three parts:
- *   home   a glass habitat (bottom right) where the sprite lives: he wanders a
- *          little, sits, naps, watches the cursor, runs off with letters. The
- *          whole home is the button that opens the chat.
- *   chat   a typing-first panel that grows out of the home. Pepper answers from
- *          the public site and carries messages to David (server/pepper).
- *   voice  a short thought bubble on page load (/api/pepper/hello).
+ * Ground-up Nano Banana 3 redesign:
+ *   - Skeleton-guided 2.5D illustrated sprites (40 retina frames across 8 states,
+ *     native RGBA alpha transparency, 0px drift) rendered on a HiDPI canvas.
+ *   - Pass-2 live-swappable accessory layers (hard hat, research glasses,
+ *     courier bandana, wax-sealed letter, bone treat, mini hammer) locked to
+ *     per-frame skeleton anchor coordinates.
+ *   - High-craft illustrated collaborative dog house diorama (180x108 canvas)
+ *     plus time-of-day glass atmosphere and interactive treat toss.
+ *   - Agentic chat panel with live SSE tool traces, emote-driven body language,
+ *     rich link cards, and homepage section spotlighting.
  *
- * David's replies arrive over /api/pepper/stream as SSE event 'david'.
- * Under prefers-reduced-motion Pepper sits still; everything else works.
+ * Energy-disciplined: locks looping motion to window.Energy (active/calm/still)
+ * and the 1/12 s ambient clock; sits still under prefers-reduced-motion.
  */
 
 (function () {
   'use strict';
 
   // ============================================================
-  // Constants
+  // Constants & Sprite Configuration (v3 Nano Banana 3 Atlas)
   // ============================================================
 
-  const SHEET = '/assets/images/pepper_spritesheet_v2.webp?v=6'; // made by scripts/process_sprites.py
-  const SHEET_W = 400;
-  const SHEET_H = 527;
-  const FRAME_W = 100;
-  // Rows of the sheet. All frames face right.
+  const SHEET_URL = '/assets/images/pepper_spritesheet_v3.webp?v=1';
+  const ACC_URL = '/assets/images/pepper_accessories_v3.webp?v=1';
+  const META_URL = '/assets/images/pepper_spritesheet_v3.json?v=1';
+  const FRAME_W = 160;
+  const FRAME_H = 144;
+
+  // Frame cadence per state (counts and row y synced from META_URL; defaults match v3 atlas)
   const ANIM = {
-    idle:  { y: 0,   h: 86, n: 3, ms: 420 },
-    walk:  { y: 86,  h: 73, n: 4, ms: 150 },
-    run:   { y: 159, h: 73, n: 4, ms: 80 },
-    sit:   { y: 232, h: 86, n: 2, ms: 700 },
-    lie:   { y: 318, h: 66, n: 2, ms: 1100 },
-    happy: { y: 384, h: 71, n: 2, ms: 420 },
-    alert: { y: 455, h: 73, n: 1, ms: 0 },
+    idle:  { y: 0,    n: 4, ms: 440 },
+    walk:  { y: 144,  n: 8, ms: 105 },
+    run:   { y: 288,  n: 8, ms: 68  },
+    sit:   { y: 432,  n: 4, ms: 680 },
+    nap:   { y: 576,  n: 4, ms: 960 },
+    happy: { y: 720,  n: 4, ms: 135 },
+    alert: { y: 864,  n: 4, ms: 380 },
+    work:  { y: 1008, n: 4, ms: 175 },
   };
+
+  // Day-lines API uses 'lie' for napping; map cleanly.
+  const DAY_KEY = { nap: 'lie' };
+
   const STATUS = {
     idle: 'hanging out',
     walk: 'sniffing around',
     sit: 'sitting pretty',
-    lie: 'napping',
+    nap: 'napping',
     happy: 'say hi',
     alert: 'watching you',
+    work: 'hammering away',
     listening: 'listening',
     thinking: 'thinking…',
     running: 'running it to david…',
     delivered: 'delivered',
     letter: 'has a letter for you',
+    treat: 'chomp! good treat',
   };
 
-  const GREETING = "hi! i'm pepper, david's dog. ask me about his work, or tell me something and i'll carry it to him *tilt*";
+  // Calibrated Pass-2 accessory anchor tweaks (verified in live browser screenshots)
+  const GEAR_SPEC = {
+    hardhat: { anchor: 'head',  size: 44, ox: 0,  oy: -7, rotFactor: 0.55 },
+    glasses: { anchor: 'eyes',  size: 35, ox: -1, oy: -4, rotFactor: 0.45 },
+    bandana: { anchor: 'neck',  size: 40, ox: 2,  oy: 6,  rotFactor: 0.25 },
+    letter:  { anchor: 'mouth', size: 32, ox: 4,  oy: 4,  rotFactor: 0.3  },
+    bone:    { anchor: 'mouth', size: 30, ox: 3,  oy: 3,  rotFactor: 0.25 },
+    hammer:  { anchor: 'mouth', size: 34, ox: 12, oy: 12, rotFactor: 0.6  },
+  };
+
+  const WARDROBE_CYCLE = ['auto', 'hardhat', 'glasses', 'bandana'];
+  const WARDROBE_LABEL = {
+    auto: 'gear · auto',
+    hardhat: 'gear · hard hat',
+    glasses: 'gear · specs',
+    bandana: 'gear · bandana',
+  };
+
+  const GREETING = "hi! i'm pepper, david's dog. ask me about his posts or projects, or tell me something and i'll carry it to him *tilt*";
   const FALLBACK = '*whimper* something went wrong on my end. try again in a moment?';
   const MAX_LEN = 1000;
 
@@ -74,8 +104,14 @@
   };
 
   let vid = null;
-  let root, home, statusEl, dotEl, stage, petEl, spriteEl, shadowEl, bubble;
-  let panel, log, form, input, sendBtn, lastFocus;
+  let root, home, statusEl, dotEl, stage, petEl, spriteCanvas, spriteCtx, shadowEl, bubble;
+  let panel, log, form, input, sendBtn, lastFocus, treatBtn, gearBtn, gearPanelBtn, treatEl;
+
+  // Sprite assets
+  let spriteImg = null;
+  let accImg = null;
+  let spriteMeta = null;
+  let lastDrawKey = '';
 
   // ============================================================
   // Visitor id ('__vid', shared with the server's visitor memory)
@@ -120,14 +156,11 @@
   }
 
   const ENVELOPE = '<svg width="18" height="12" viewBox="0 0 22 15" aria-hidden="true"><rect x="1" y="1" width="20" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1.5 1.8 11 8.5l9.5-6.7" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>';
-  const LETTER = '<svg viewBox="0 0 22 15" aria-hidden="true"><rect x="1" y="1" width="20" height="13" rx="2" fill="#f4f4f5"/><path d="M1.6 1.9 11 8.4l9.4-6.5" stroke="#6366f1" stroke-width="1.7" fill="none"/></svg>';
   const ARROW = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const TG = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M14.5 2 1.8 7c-.6.2-.6.8 0 1l3.1 1 1.2 3.7c.2.5.6.5.9.2l1.8-1.6 3.3 2.4c.5.3.9.1 1-.4L15.3 2.7c.1-.6-.3-.9-.8-.7Z" fill="currentColor"/></svg>';
+  const BONE_SVG = '<svg width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5.4 7.2a2.2 2.2 0 1 1 1.8-3.4l.4.5 4.8 4.8.5.4a2.2 2.2 0 1 1-1.3 3.9 2.2 2.2 0 1 1-2.6 1.2l-.4-.5-4.8-4.8-.5-.4a2.2 2.2 0 0 1 2.1-1.7Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  const GEAR_SVG = '<svg width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 13.5c0-3.3 2.7-6 6-6s6 2.7 6 6H4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M2.5 13.5h15M10 7.5V5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 
-  // Text -> DOM nodes: http(s) links and same-site paths become anchors,
-  // *actions* become muted <em>. Everything else is a text node, so nothing
-  // from the model or a visitor is ever parsed as HTML. (No regex lookbehind:
-  // older Safari rejects it at parse time and would take the whole script down.)
   const LINK_RE = /(https?:\/\/[^\s<>"']+)|(^|\s)(\/[a-z0-9][\w\-./#?=&%]*)/gi;
 
   function appendRich(parent, text, allowActions) {
@@ -165,7 +198,7 @@
   }
 
   // ============================================================
-  // Home: the habitat and the pet that lives in it
+  // Home: the glass habitat & canvas-composited Nano Banana 3 pet
   // ============================================================
 
   const pet = {
@@ -177,55 +210,173 @@
     frameAt: 0,
     nextThink: 0,
     carrying: false,
+    holdingBone: false,
     away: false,
-    busy: null,           // 'listening' | 'thinking' | 'running' | 'letter' | 'delivered'
+    busy: null,           // 'listening' | 'thinking' | 'running' | 'letter' | 'delivered' | 'working' | 'treat'
+    toolGear: null,       // 'glasses' | 'hardhat' | null during agentic tool calls
+    wardrobe: 'auto',     // 'auto' | 'hardhat' | 'glasses' | 'bandana'
+    emoteUntil: 0,
     lastPoke: 0,
-    width: 0,             // habitat inner width
-    scale: 0.62,
-    line: null,           // today's status line for the current mode
+    width: 0,
+    displayW: 84,
+    displayH: 76,
+    line: null,
+    traceLabel: null,
   };
 
-  // Write an inline style only when it changes. Every write is a DOM
-  // mutation, and production's session recorder (Umami recorder.js) observes
-  // and uploads each one, so unchanged writes are not free.
+  try {
+    const savedGear = localStorage.getItem('__pepper_gear');
+    if (savedGear && WARDROBE_CYCLE.indexOf(savedGear) >= 0) pet.wardrobe = savedGear;
+  } catch { /* storage blocked */ }
+
   function css(node, prop, value) {
+    if (!node) return;
     const memo = node._css || (node._css = {});
     if (memo[prop] === value) return;
     memo[prop] = value;
     node.style[prop] = value;
   }
 
-  function spriteFrame(anim, frame) {
-    const a = ANIM[anim];
-    const s = pet.scale;
-    css(spriteEl, 'width', FRAME_W * s + 'px');
-    css(spriteEl, 'height', a.h * s + 'px');
-    css(spriteEl, 'backgroundSize', SHEET_W * s + 'px ' + SHEET_H * s + 'px');
-    css(spriteEl, 'backgroundPosition', (-frame * FRAME_W * s) + 'px ' + (-a.y * s) + 'px');
+  function timeOfDayBucket() {
+    const h = new Date().getHours();
+    if (h < 6 || h >= 21) return 'night';
+    if (h < 9) return 'dawn';
+    if (h < 17) return 'day';
+    return 'dusk';
+  }
+
+  function activeGearList() {
+    // Sleeping dog takes off hat & glasses to stay cozy
+    if (pet.mode === 'nap') return [];
+    const list = [];
+    if (pet.wardrobe !== 'auto') {
+      list.push(pet.wardrobe);
+    } else {
+      if (pet.busy === 'working' || pet.mode === 'work') list.push('hardhat');
+      if (pet.toolGear === 'glasses' || pet.busy === 'thinking') list.push('glasses');
+      else if (pet.toolGear === 'hardhat' && list.indexOf('hardhat') < 0) list.push('hardhat');
+      if (pet.carrying) list.push('bandana');
+    }
+    if (pet.carrying) list.push('letter');
+    else if (pet.holdingBone) list.push('bone');
+    else if (pet.mode === 'work' && (pet.busy === 'working' || pet.wardrobe === 'hardhat')) list.push('hammer');
+    return list;
+  }
+
+  function drawPepperCanvas(force) {
+    if (!spriteCtx || !spriteImg) return;
+    const animName = ANIM[pet.mode] ? pet.mode : 'sit';
+    const a = ANIM[animName];
+    const fi = pet.frame % a.n;
+    const gear = activeGearList();
+    const drawKey = animName + ':' + fi + ':' + pet.facing + ':' + gear.join(',');
+    if (!force && drawKey === lastDrawKey) return;
+    lastDrawKey = drawKey;
+
+    spriteCtx.clearRect(0, 0, FRAME_W, FRAME_H);
+    spriteCtx.save();
+    if (pet.facing < 0) {
+      spriteCtx.translate(FRAME_W, 0);
+      spriteCtx.scale(-1, 1);
+    }
+
+    // Pass 1: Nano Banana 3 skeleton-guided base sprite frame
+    const metaAnim = spriteMeta && spriteMeta.animations && spriteMeta.animations[animName];
+    const metaFrame = metaAnim && metaAnim.frames && metaAnim.frames[fi];
+    const sx = metaFrame ? metaFrame.x : fi * FRAME_W;
+    const sy = metaFrame ? metaFrame.y : a.y;
+    spriteCtx.drawImage(spriteImg, sx, sy, FRAME_W, FRAME_H, 0, 0, FRAME_W, FRAME_H);
+
+    // Pass 2: Live-swappable Nano Banana 3 accessory overlays anchored to skeleton joints
+    if (accImg && spriteMeta && spriteMeta.accessories && metaFrame && gear.length) {
+      const items = spriteMeta.accessories.items || {};
+      // Draw bandana first (neck), then glasses, hardhat, and mouth/paw props on top
+      const order = ['bandana', 'glasses', 'hardhat', 'letter', 'bone', 'hammer'];
+      order.forEach(function (gname) {
+        if (gear.indexOf(gname) < 0) return;
+        const item = items[gname];
+        const spec = GEAR_SPEC[gname];
+        if (!item || !spec) return;
+        const pt = metaFrame[spec.anchor];
+        if (!pt) return;
+        let ox = spec.ox;
+        let oy = spec.oy;
+        let rot = ((metaFrame.rot || 0) * spec.rotFactor) * Math.PI / 180;
+        // Swing the hammer cleanly with his paw frames during work!
+        if (gname === 'hammer') {
+          const swing = [-28, -8, 18, 4][fi % 4];
+          rot = swing * Math.PI / 180;
+          oy += [-6, -2, 6, 3][fi % 4];
+        }
+        spriteCtx.save();
+        spriteCtx.translate(pt[0] + ox, pt[1] + oy);
+        if (rot) spriteCtx.rotate(rot);
+        spriteCtx.drawImage(
+          accImg,
+          item.x, item.y, item.size, item.size,
+          -spec.size / 2, -spec.size / 2, spec.size, spec.size
+        );
+        spriteCtx.restore();
+      });
+    }
+
+    spriteCtx.restore();
+  }
+
+  function loadSpriteAssets() {
+    fetch(META_URL)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (m) {
+        if (!m || !m.animations) return;
+        spriteMeta = m;
+        Object.keys(ANIM).forEach(function (k) {
+          if (m.animations[k]) {
+            ANIM[k].y = m.animations[k].y;
+            ANIM[k].n = m.animations[k].n;
+          }
+        });
+        drawPepperCanvas(true);
+      })
+      .catch(function () { /* fallback constants work */ });
+
+    const sImg = new Image();
+    sImg.decoding = 'async';
+    sImg.onload = function () { spriteImg = sImg; drawPepperCanvas(true); };
+    sImg.src = SHEET_URL;
+
+    const aImg = new Image();
+    aImg.decoding = 'async';
+    aImg.onload = function () { accImg = aImg; drawPepperCanvas(true); };
+    aImg.src = ACC_URL;
   }
 
   function measure() {
-    pet.scale = window.matchMedia('(max-width: 520px)').matches ? 0.5 : 0.56;
+    const small = window.matchMedia('(max-width: 520px)').matches;
+    pet.displayW = small ? 72 : 86;
+    pet.displayH = Math.round(pet.displayW * (FRAME_H / FRAME_W));
+    css(spriteCanvas, 'width', pet.displayW + 'px');
+    css(spriteCanvas, 'height', pet.displayH + 'px');
     pet.width = stage.clientWidth;
-    const maxX = Math.max(0, pet.width - FRAME_W * pet.scale);
+    const m = maxX();
     if (!pet.away) {
-      pet.x = Math.min(pet.x, maxX);
-      pet.targetX = Math.min(pet.targetX, maxX);
+      pet.x = Math.min(pet.x, m);
+      pet.targetX = Math.min(pet.targetX, m);
     }
     render();
   }
 
-  function maxX() { return Math.max(0, pet.width - FRAME_W * pet.scale); }
+  function maxX() { return Math.max(0, pet.width - pet.displayW); }
 
-  // Pepper's day (/api/pepper/day): status lines per activity, written by the
-  // model a few times an hour. STATUS above is the fallback.
   let dayLines = null;
   function lineFor(mode) {
-    const list = dayLines && dayLines[mode];
+    const dk = DAY_KEY[mode] || mode;
+    const list = dayLines && dayLines[dk];
     return list && list.length ? list[Math.floor(Math.random() * list.length)] : STATUS[mode];
   }
 
   function setMode(mode) {
+    if (mode === 'lie') mode = 'nap';
+    if (!ANIM[mode]) mode = 'sit';
     if (pet.mode === mode) return;
     pet.mode = mode;
     pet.line = lineFor(mode);
@@ -238,20 +389,18 @@
   }
 
   function updateStatus() {
+    if (pet.traceLabel) { statusEl.textContent = pet.traceLabel; return; }
     const key = pet.busy || (home.matches(':hover') && !chat.open ? 'happy' : pet.mode);
     statusEl.textContent = key === 'working' ? workStatus() : (key === pet.mode && pet.line) || STATUS[key] || '';
   }
 
   function render() {
-    spriteFrame(pet.mode, pet.frame);
-    // Whole device pixels: crisper pixel art, and sub-pixel creep is not a change.
+    drawPepperCanvas(false);
     const dpr = window.devicePixelRatio || 1;
     const px = function (v) { return Math.round(v * dpr) / dpr + 'px'; };
     css(petEl, 'transform', 'translateX(' + px(pet.x) + ')');
-    css(spriteEl, 'transform', pet.facing < 0 ? 'scaleX(-1)' : '');
-    if (petEl.classList.contains('carrying') !== pet.carrying) petEl.classList.toggle('carrying', pet.carrying);
     if (petEl.classList.contains('left') !== (pet.facing < 0)) petEl.classList.toggle('left', pet.facing < 0);
-    css(shadowEl, 'transform', 'translateX(' + px(pet.x + FRAME_W * pet.scale * 0.5) + ')');
+    css(shadowEl, 'transform', 'translateX(' + px(pet.x + pet.displayW * 0.5) + ')');
     css(shadowEl, 'opacity', pet.away ? '0' : '');
   }
 
@@ -263,37 +412,135 @@
     return true;
   }
 
-  // What to do next when nothing is going on. Small, calm, mostly still.
+  // Trigger a temporary expressive emote from Pepper's chat brain!
+  function playEmote(emote) {
+    if (!emote || reduced || pet.busy === 'running') return;
+    const now = performance.now();
+    pet.emoteUntil = now + 2600;
+    if (emote === 'happy' || emote === 'excited' || emote === 'proud') {
+      setMode('happy');
+      emitPetParticle(emote === 'excited' ? '✦' : '♥');
+    } else if (emote === 'curious' || emote === 'thinking') {
+      setMode('alert');
+    } else if (emote === 'working') {
+      setMode('work');
+    } else if (emote === 'sleepy') {
+      setMode('nap');
+    } else {
+      setMode('idle');
+    }
+    setTimeout(function () {
+      if (performance.now() >= pet.emoteUntil - 40 && !pet.busy && pet.mode !== 'walk' && pet.mode !== 'run') {
+        setMode(chat.open ? 'sit' : 'idle');
+      }
+    }, 2650);
+  }
+
+  function emitPetParticle(sym) {
+    if (!stage || reduced) return;
+    const p = el('i', 'ph-burst', sym || '✦');
+    p.style.left = Math.round(pet.x + pet.displayW * 0.5 + (Math.random() - 0.5) * 24) + 'px';
+    stage.appendChild(p);
+    setTimeout(function () { p.remove(); }, 950);
+  }
+
+  // Interactive treat toss!
+  let treatActive = false;
+  function tossTreat() {
+    if (treatActive || pet.away || pet.busy === 'running') return;
+    poke();
+    const landingX = Math.max(44, Math.min(maxX() - 12, (pet.x > maxX() * 0.5 ? maxX() * 0.28 : maxX() * 0.78)));
+    if (reduced) {
+      pet.busy = 'treat';
+      pet.holdingBone = true;
+      updateStatus();
+      drawPepperCanvas(true);
+      setTimeout(function () { pet.holdingBone = false; if (pet.busy === 'treat') pet.busy = chat.open ? 'listening' : null; updateStatus(); drawPepperCanvas(true); }, 2400);
+      return;
+    }
+    treatActive = true;
+    if (treatEl) treatEl.remove();
+    treatEl = el('span', 'ph-treat');
+    treatEl.style.left = Math.round(landingX + pet.displayW * 0.45) + 'px';
+    stage.appendChild(treatEl);
+    pet.busy = 'treat';
+    updateStatus();
+    setTimeout(function () {
+      if (!walkTo(landingX, true)) catchTreat();
+    }, 220);
+  }
+
+  function catchTreat() {
+    if (treatEl) { treatEl.remove(); treatEl = null; }
+    treatActive = false;
+    pet.holdingBone = true;
+    setMode('happy');
+    emitPetParticle('♥');
+    setTimeout(function () { emitPetParticle('✦'); }, 220);
+    drawPepperCanvas(true);
+    setTimeout(function () {
+      pet.holdingBone = false;
+      if (pet.busy === 'treat') pet.busy = chat.open ? 'listening' : null;
+      if (pet.mode === 'happy') setMode(chat.open ? 'sit' : 'idle');
+      updateStatus();
+      drawPepperCanvas(true);
+    }, 2200);
+  }
+
+  function cycleWardrobe() {
+    const idx = (WARDROBE_CYCLE.indexOf(pet.wardrobe) + 1) % WARDROBE_CYCLE.length;
+    setGear(WARDROBE_CYCLE[idx]);
+  }
+
+  function setGear(mode) {
+    if (WARDROBE_CYCLE.indexOf(mode) < 0) mode = 'auto';
+    pet.wardrobe = mode;
+    try { localStorage.setItem('__pepper_gear', mode); } catch { /* ignore */ }
+    const label = WARDROBE_LABEL[mode];
+    if (gearBtn) {
+      gearBtn.title = label;
+      gearBtn.setAttribute('aria-label', label);
+      gearBtn.classList.toggle('is-active', mode !== 'auto');
+    }
+    if (gearPanelBtn) {
+      gearPanelBtn.textContent = label;
+      gearPanelBtn.classList.toggle('is-active', mode !== 'auto');
+    }
+    if (pet.mode === 'nap' && mode !== 'auto') setMode('sit');
+    drawPepperCanvas(true);
+    emitPetParticle('✦');
+  }
+
+  // Calm autonomous brain when idle
   function think(now) {
-    pet.nextThink = now + 3000 + Math.random() * 4500;
-    if (pet.away || pet.busy === 'running') return;
+    pet.nextThink = now + 3200 + Math.random() * 4400;
+    if (pet.away || pet.busy === 'running' || pet.busy === 'working' || treatActive) return;
+    if (now < pet.emoteUntil) return;
 
     if (chat.open) {
-      // Keep company: sit near the panel, face the conversation.
       if (pet.mode === 'walk' || pet.mode === 'run') return;
       pet.facing = -1;
-      setMode(Math.random() < 0.8 ? 'sit' : 'idle');
+      setMode(Math.random() < 0.78 ? 'sit' : 'idle');
       return;
     }
     if (pet.busy === 'letter') { pet.facing = -1; setMode('sit'); return; }
 
-    // Nobody touching the page: he settles where he is instead of wandering.
     if (energy !== 'active') {
-      if (pet.mode !== 'lie' && pet.mode !== 'sit') setMode(Math.random() < 0.5 ? 'sit' : 'lie');
+      if (pet.mode !== 'nap' && pet.mode !== 'sit') setMode(Math.random() < 0.55 ? 'nap' : 'sit');
       return;
     }
 
     const hour = new Date().getHours();
     const drowsy = (hour >= 0 && hour < 6) || now - pet.lastPoke > 75000;
-    if (drowsy && Math.random() < 0.6) { setMode('lie'); return; }
-    if (pet.mode === 'lie' && Math.random() < 0.7) return; // naps last a while
+    if (drowsy && Math.random() < 0.6) { setMode('nap'); return; }
+    if (pet.mode === 'nap' && Math.random() < 0.7) return;
 
     const r = Math.random();
-    if (r < 0.5) {
+    if (r < 0.48) {
       const span = maxX();
-      const hop = (span * 0.25) + Math.random() * span * 0.5;
+      const hop = (span * 0.24) + Math.random() * span * 0.5;
       if (!walkTo(pet.x + (Math.random() < 0.5 ? -hop : hop))) setMode('idle');
-    } else if (r < 0.74) {
+    } else if (r < 0.72) {
       setMode('sit');
     } else if (r < 0.88) {
       setMode('idle');
@@ -305,8 +552,8 @@
   }
 
   function arrive() {
+    if (treatActive) { catchTreat(); return; }
     if (pet.busy === 'running' && pet.carrying) {
-      // Off stage with the letter; come back empty-pawed.
       pet.away = true;
       render();
       setTimeout(function () {
@@ -315,6 +562,7 @@
         pet.busy = 'delivered';
         pet.x = pet.width + 4;
         updateStatus();
+        drawPepperCanvas(true);
         walkTo(maxX() * 0.62, true);
         setTimeout(function () { if (pet.busy === 'delivered') { pet.busy = null; updateStatus(); } }, 4000);
       }, 1400);
@@ -325,23 +573,16 @@
     setMode(Math.random() < 0.6 ? 'sit' : 'idle');
   }
 
-  // The loop. Instead of a callback on every display frame (120/s on a
-  // ProMotion screen, whether or not anything changed), exactly one wakeup is
-  // armed for the next thing that is due: the next sprite frame (0.4-1.1 s
-  // apart when he is still), his next decision, a lantern flicker, or the
-  // next pixel of a walk. Only running runs per frame. With the page idle or hidden
-  // (energy.js) he lies down and nothing is armed at all until someone is back.
+  // Energy-aware scheduler aligned to the 1/12 s ambient clock
   let energy = 'active';
   let loopTimer = 0, loopRaf = 0, lastTick = 0, houseAt = 0;
-  const WALK_SPEED = 26, RUN_SPEED = 170; // px/s
+  const WALK_SPEED = 32, RUN_SPEED = 178; // px/s
   const moving = function () { return pet.mode === 'walk' || pet.mode === 'run'; };
 
   function schedule() {
     if (!stage || reduced) return;
     clearTimeout(loopTimer); loopTimer = 0;
     if (pet.mode === 'run') {
-      // Running covers a couple of px per frame, so it gets every frame.
-      // rAF stops by itself when hidden; a run in progress always finishes.
       if (!loopRaf) loopRaf = requestAnimationFrame(function (t) { loopRaf = 0; step(t); });
       return;
     }
@@ -349,21 +590,17 @@
     if (energy === 'still' && !moving()) return;
 
     const now = performance.now();
-    const a = ANIM[pet.mode];
-    // Walking is 26 px/s: wake once per whole pixel of travel (pixel art moves
-    // in whole pixels anyway) instead of every frame for 0.2 px.
+    const a = ANIM[pet.mode] || ANIM.sit;
     const walking = pet.mode === 'walk';
     let due = walking ? now + 1000 / WALK_SPEED : pet.nextThink;
     if (a.n > 1) due = Math.min(due, pet.frameAt + a.ms);
     if (houseAnimates && energy === 'active') due = Math.min(due, houseAt + 120);
 
-    // While the ambient layers run, land on their frames (see ambientPhase).
     const phase = ambientPhase();
     if (phase >= 0) {
       const tl = document.timeline.currentTime;
       const last = tl - phase;
       const grid = walking ? TICK / 2 : TICK;
-      // A walk takes the very next 1/24 s slot; everything else the first slot at or after it is due.
       const at = walking ? last + Math.ceil((tl + 1 - last) / grid) * grid
         : last + Math.ceil((due - now + tl - last) / grid) * grid;
       loopTimer = setTimeout(function () { loopTimer = 0; onFrameAt(at); }, Math.max(0, at - tl - 12));
@@ -372,14 +609,8 @@
     loopTimer = setTimeout(function () { loopTimer = 0; step(performance.now()); }, Math.max(0, due - now));
   }
 
-  // The ambient layers (win98-theme.css) change every 1/12 s, so the screen
-  // is redrawn then anyway. A change on any other frame is one more
-  // full-screen redraw, backdrop blurs included. So while they run, Pepper's
-  // updates wait for the frame where the layers step: walking at 24/s lands
-  // on every other one, and sprite frames and decisions on the next one.
   const TICK = 1000 / 12;
   let ambient = null;
-  // ms into the ambient layers' current step, or -1 when they are not running.
   function ambientPhase() {
     if (!ambient && document.getAnimations) {
       ambient = document.getAnimations().find(function (x) { return x.animationName === 'particle-drift'; }) || null;
@@ -387,8 +618,6 @@
     if (!ambient || ambient.playState !== 'running' || ambient.currentTime == null) return -1;
     return ambient.currentTime % TICK;
   }
-  // Run step() in the rAF of the first frame at or after `at` (timeline ms):
-  // the same frame the compositor applies the ambient step in.
   function onFrameAt(at) {
     loopRaf = requestAnimationFrame(function (t) {
       loopRaf = 0;
@@ -400,7 +629,7 @@
   function onEnergy(level) {
     const was = energy;
     energy = level;
-    if (level === 'still' && !moving() && !pet.away && !pet.busy && !chat.open) setMode('lie');
+    if (level === 'still' && !moving() && !pet.away && !pet.busy && !chat.open) setMode('nap');
     if (level === 'active' && was !== 'active') {
       pet.nextThink = Math.min(pet.nextThink, performance.now() + 1500);
       if (Date.now() - lastPoll > POLL_MS) poll();
@@ -415,34 +644,35 @@
 
     if (houseAnimates && energy === 'active' && now - houseAt >= 120) { houseAt = now; drawHouse(now); }
 
-    const a = ANIM[pet.mode];
+    const a = ANIM[pet.mode] || ANIM.sit;
     if (a.n > 1 && now - pet.frameAt >= a.ms) {
       pet.frame = (pet.frame + 1) % a.n;
       pet.frameAt = now;
-      spriteFrame(pet.mode, pet.frame);
+      drawPepperCanvas(false);
     }
 
     if (pet.mode === 'walk' || pet.mode === 'run') {
       const speed = pet.mode === 'run' ? RUN_SPEED : WALK_SPEED;
       const d = pet.targetX - pet.x;
-      const step = Math.sign(d) * Math.min(Math.abs(d), speed * dt);
-      pet.x += step;
+      const dx = Math.sign(d) * Math.min(Math.abs(d), speed * dt);
+      pet.x += dx;
       render();
-      if (Math.abs(pet.targetX - pet.x) < 0.5) { pet.x = pet.targetX; arrive(); }
+      if (Math.abs(pet.targetX - pet.x) < 0.6) { pet.x = pet.targetX; arrive(); }
     } else if (now >= pet.nextThink) {
       think(now);
     }
     schedule();
   }
 
-  // Leave the stage to the right carrying the visitor's note, then come back.
   function runOffWithNote() {
     pet.busy = 'running';
     pet.carrying = true;
+    drawPepperCanvas(true);
     if (reduced) {
       pet.busy = 'delivered';
       pet.carrying = false;
       updateStatus();
+      drawPepperCanvas(true);
       setTimeout(function () { pet.busy = null; updateStatus(); }, 4000);
       return;
     }
@@ -452,15 +682,15 @@
     updateStatus();
   }
 
-  // Run in from the right with David's letter and sit down with it.
   function arriveWithLetter() {
     pet.busy = 'letter';
     pet.carrying = true;
     updateStatus();
+    drawPepperCanvas(true);
     if (reduced) { render(); return; }
     pet.away = false;
     pet.x = pet.width + 4;
-    walkTo(maxX() * 0.55, true);
+    walkTo(maxX() * 0.58, true);
   }
 
   function letterRead() {
@@ -468,43 +698,45 @@
     pet.busy = chat.open ? 'listening' : null;
     pet.carrying = false;
     updateStatus();
+    drawPepperCanvas(true);
     render();
   }
 
   function poke() {
     pet.lastPoke = performance.now();
-    if (pet.mode === 'lie' && !pet.busy) setMode('idle');
+    if (pet.mode === 'nap' && !pet.busy) setMode('idle');
   }
 
-  // Watch the cursor: turn toward it when it comes close, wake up when it's near.
-  // He glances at the cursor about 10 times a second; a frame callback per
-  // mousemove (up to 120/s) bought nothing but wakeups and layout reads.
   let pointerRaf = 0, pointerAt = 0;
   function onPointerMove(e) {
     if (pointerRaf || e.timeStamp - pointerAt < 100) return;
     pointerAt = e.timeStamp;
     pointerRaf = requestAnimationFrame(function () {
       pointerRaf = 0;
-      if (chat.open || pet.away || pet.mode === 'walk' || pet.mode === 'run') return;
+      if (chat.open || pet.away || pet.mode === 'walk' || pet.mode === 'run' || pet.mode === 'work') return;
       const r = stage.getBoundingClientRect();
-      const px = r.left + pet.x + FRAME_W * pet.scale / 2;
-      const py = r.bottom - 30;
+      const px = r.left + pet.x + pet.displayW / 2;
+      const py = r.bottom - 34;
       const dist = Math.hypot(e.clientX - px, e.clientY - py);
-      if (dist > 260) return;
+      if (dist > 280) return;
       pet.lastPoke = performance.now();
       const face = e.clientX < px ? -1 : 1;
       if (face !== pet.facing) { pet.facing = face; render(); }
-      if (pet.mode === 'lie' && dist < 140 && !pet.busy) setMode('alert');
-      else if ((pet.mode === 'idle' || pet.mode === 'sit') && dist < 180 && !pet.busy && Math.random() < 0.02) setMode('alert');
+      if (pet.mode === 'nap' && dist < 140 && !pet.busy) setMode('alert');
+      else if ((pet.mode === 'idle' || pet.mode === 'sit') && dist < 180 && !pet.busy && Math.random() < 0.03) setMode('alert');
     });
   }
 
   function buildHome() {
-    home = el('button', 'pepper-home');
-    home.type = 'button';
+    home = el('div', 'pepper-home');
+    home.setAttribute('role', 'button');
+    home.tabIndex = 0;
     home.setAttribute('aria-expanded', 'false');
     home.setAttribute('aria-controls', 'pepper-panel');
     home.setAttribute('aria-label', 'Talk to Pepper, David’s dog');
+
+    // Subtle atmospheric time-of-day sky layer
+    home.appendChild(el('span', 'ph-sky'));
 
     const caption = el('span', 'ph-caption');
     caption.appendChild(el('b', null, 'pepper'));
@@ -512,84 +744,127 @@
     caption.appendChild(statusEl);
     home.appendChild(caption);
 
-    // The dog house at a glance, on the home itself; tapping it opens "help him".
-    needEl = el('span', 'ph-need');
+    needEl = el('button', 'ph-need');
+    needEl.type = 'button';
     needEl.hidden = true;
+    needEl.addEventListener('click', function (e) {
+      e.stopPropagation();
+      open();
+      showPalette();
+    });
     home.appendChild(needEl);
+
+    const actions = el('span', 'ph-actions');
+    treatBtn = el('button', 'ph-mini-btn');
+    treatBtn.type = 'button';
+    treatBtn.innerHTML = BONE_SVG;
+    treatBtn.title = 'toss pepper a treat';
+    treatBtn.setAttribute('aria-label', 'Toss Pepper a treat');
+    treatBtn.addEventListener('click', function (e) { e.stopPropagation(); tossTreat(); });
+    actions.appendChild(treatBtn);
+
+    gearBtn = el('button', 'ph-mini-btn' + (pet.wardrobe !== 'auto' ? ' is-active' : ''));
+    gearBtn.type = 'button';
+    gearBtn.innerHTML = GEAR_SVG;
+    gearBtn.title = WARDROBE_LABEL[pet.wardrobe];
+    gearBtn.setAttribute('aria-label', WARDROBE_LABEL[pet.wardrobe]);
+    gearBtn.addEventListener('click', function (e) { e.stopPropagation(); cycleWardrobe(); });
+    actions.appendChild(gearBtn);
 
     const cta = el('span', 'ph-cta');
     cta.appendChild(el('span', null, 'talk'));
     cta.insertAdjacentHTML('beforeend', ARROW);
-    home.appendChild(cta);
+    actions.appendChild(cta);
+    home.appendChild(actions);
 
     dotEl = el('span', 'ph-dot');
     dotEl.hidden = true;
     home.appendChild(dotEl);
 
+    // Clickable miniature agent-fleet screen on the habitat wall
+    fleetEl = el('button', 'ph-fleet');
+    fleetEl.type = 'button';
+    fleetEl.hidden = true;
+    fleetEl.appendChild(el('span', 'ph-leds'));
+    fleetEl.addEventListener('click', function (e) {
+      e.stopPropagation();
+      open().then(function () {
+        if (!chat.sending) send("what is david's agent fleet working on right now?", 'option');
+      });
+    });
+    home.appendChild(fleetEl);
+
     stage = el('span', 'ph-stage');
     stage.setAttribute('aria-hidden', 'true');
     stage.appendChild(el('span', 'ph-floor'));
+
     houseCanvas = el('canvas', 'ph-house');
-    houseCanvas.width = GRID_W;
-    houseCanvas.height = GRID_H;
-    houseCanvas.style.width = GRID_W * PX + 'px';
-    houseCanvas.style.height = GRID_H * PX + 'px';
+    houseCanvas.width = HOUSE_W;
+    houseCanvas.height = HOUSE_H;
+    houseCanvas.style.width = HOUSE_CSS_W + 'px';
+    houseCanvas.style.height = HOUSE_CSS_H + 'px';
     houseCtx = houseCanvas.getContext('2d');
     stage.appendChild(houseCanvas);
+
     sparksEl = el('span', 'ph-sparks');
     stage.appendChild(sparksEl);
-    fleetEl = el('span', 'ph-fleet');
-    fleetEl.appendChild(el('span', 'ph-leds'));
-    home.appendChild(fleetEl);
+
     shadowEl = el('span', 'ph-shadow');
     stage.appendChild(shadowEl);
+
     petEl = el('span', 'ph-pet');
-    spriteEl = el('span', 'ph-sprite');
-    spriteEl.style.backgroundImage = "url('" + SHEET + "')";
-    petEl.appendChild(spriteEl);
-    const carry = el('span', 'ph-carry');
-    carry.innerHTML = LETTER;
-    petEl.appendChild(carry);
+    spriteCanvas = el('canvas', 'ph-sprite');
+    spriteCanvas.width = FRAME_W;
+    spriteCanvas.height = FRAME_H;
+    spriteCtx = spriteCanvas.getContext('2d');
+    petEl.appendChild(spriteCanvas);
+
     const z = el('span', 'ph-z');
     z.innerHTML = '<i>z</i><i>z</i><i>z</i>';
     petEl.appendChild(z);
     stage.appendChild(petEl);
     home.appendChild(stage);
 
-    home.addEventListener('click', function (e) {
-      if (e.target.closest && e.target.closest('.ph-need')) { open(); showPalette(); return; }
+    home.addEventListener('click', function () {
       chat.open ? close() : open();
+    });
+    home.addEventListener('keydown', function (e) {
+      if (e.target !== home) return;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); chat.open ? close() : open(); }
     });
     home.addEventListener('mouseenter', function () {
       poke();
-      if (!chat.open && !pet.busy && pet.mode !== 'walk' && pet.mode !== 'run') setMode('happy');
+      if (!chat.open && !pet.busy && pet.mode !== 'walk' && pet.mode !== 'run' && pet.mode !== 'work') setMode('happy');
       updateStatus();
     });
     home.addEventListener('mouseleave', function () {
-      if (pet.mode === 'happy') setMode('sit');
+      if (pet.mode === 'happy' && performance.now() > pet.emoteUntil) setMode('sit');
       updateStatus();
     });
   }
 
   // ============================================================
-  // The dog house he is building (server/pepper/world.ts is the source of truth)
+  // Illustrated Collaborative Dog House Diorama (world.ts)
   // ============================================================
 
-  // Drawn as real pixel art: a 60x36 grid painted at 2x on a canvas.
-  const GRID_W = 60, GRID_H = 36, PX = 2;
+  // Crisp 3x HiDPI miniature canvas (180x108 internal -> 120x72 CSS px)
+  const HOUSE_W = 180, HOUSE_H = 108, HOUSE_CSS_W = 120, HOUSE_CSS_H = 72;
   const HEX = {
     red: '#e0524d', orange: '#ef8a3c', yellow: '#f2cf4a', green: '#58b368', teal: '#2fb5a8', blue: '#4a8fe0',
     indigo: '#6366f1', purple: '#9b6be0', pink: '#ee7fb3', white: '#e9e8f0', black: '#2b2b35', brown: '#8a5a34',
   };
   const C = {
-    wood: '#b07a45', woodDark: '#7f5230', woodLight: '#caa06a', brick: '#a9533d', mortar: '#6d3326',
-    shingle: '#575c7d', glass: '#8fd3ff', dark: '#14141e', pole: '#8e94ab', leaf: '#3f8f4f', ground: 'rgba(0,0,0,0.35)',
+    wood: '#b87f49', woodDark: '#6f4524', woodLight: '#d7ad76',
+    brick: '#b2543e', mortar: '#663024',
+    shingle: '#545b7c', shingleLight: '#737ba2',
+    glass: '#8fd3ff', dark: '#10101b', ink: 'rgba(12, 12, 22, 0.72)',
+    pole: '#949cb5', leaf: '#45a057',
   };
   const WORK = {
     floor: 'laying floor planks', walls: 'building the walls', roof: 'shingling the roof',
     door: 'hanging the door', window: 'cutting a window', paint: 'painting the walls',
   };
-  const HOUSE_DOOR_X = 20 * PX; // where he stands to work, in stage px
+  const HOUSE_DOOR_X = 56;
 
   let houseCanvas, houseCtx, sparksEl, fleetEl, worldState = null, seenBuild = null;
 
@@ -599,173 +874,397 @@
     return 'rgb(' + ch(n >> 16) + ',' + ch((n >> 8) & 255) + ',' + ch(n & 255) + ')';
   }
 
+  function roundRect(g, x, y, w, h, rad) {
+    g.beginPath();
+    g.moveTo(x + rad, y);
+    g.lineTo(x + w - rad, y);
+    g.quadraticCurveTo(x + w, y, x + w, y + rad);
+    g.lineTo(x + w, y + h - rad);
+    g.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    g.lineTo(x + rad, y + h);
+    g.quadraticCurveTo(x, y + h, x, y + h - rad);
+    g.lineTo(x, y + rad);
+    g.quadraticCurveTo(x, y, x + rad, y);
+    g.closePath();
+  }
+
   function drawHouse(t) {
     const w = worldState;
     const g = houseCtx;
     if (!g) return;
-    g.clearRect(0, 0, GRID_W, GRID_H);
-    const r = function (x, y, ww, hh, c) { g.fillStyle = c; g.fillRect(x, y, ww, hh); };
+    g.clearRect(0, 0, HOUSE_W, HOUSE_H);
     if (!w) return;
     const P = w.parts;
     const frac = function (k) { return P[k] ? P[k].done / P[k].of : 0; };
 
-    // Ground shadow under the plot
-    r(2, 35, 36, 1, C.ground);
+    // Soft elliptical ground shadow
+    g.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    g.beginPath();
+    g.ellipse(62, 103, 56, 4.5, 0, 0, Math.PI * 2);
+    g.fill();
 
-    // Nothing built yet: stake out the plot
+    // Unbuilt plot stakes & tiny blueprint sign
     if (frac('floor') === 0) {
-      for (let x = 3; x < 37; x += 2) r(x, 34, 1, 1, 'rgba(165,180,252,0.5)');
-      r(35, 27, 1, 8, C.woodDark); r(32, 26, 7, 4, C.woodLight); r(33, 27, 5, 1, C.woodDark);
+      g.strokeStyle = 'rgba(165, 180, 252, 0.45)';
+      g.lineWidth = 1.5;
+      g.setLineDash([4, 4]);
+      g.beginPath(); g.moveTo(12, 101); g.lineTo(112, 101); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = C.woodDark; g.fillRect(102, 79, 4, 22);
+      g.fillStyle = C.woodLight; roundRect(g, 92, 74, 24, 13, 2); g.fill();
+      g.strokeStyle = C.ink; g.lineWidth = 1.2; g.stroke();
+      g.fillStyle = C.woodDark; g.fillRect(96, 78, 16, 2); g.fillRect(96, 82, 11, 2);
     }
 
-    // Floor
-    const fw = Math.round(34 * frac('floor'));
-    if (fw) {
-      r(3, 32, fw, 3, C.woodDark);
-      r(3, 32, fw, 1, C.woodLight);
-      for (let x = 8; x < 3 + fw; x += 6) r(x, 33, 1, 2, shade(C.wood, 0.7));
+    // Floor deck (planks with beveled edge & grain seams)
+    const fw = Math.round(102 * frac('floor'));
+    if (fw > 0) {
+      const grad = g.createLinearGradient(0, 94, 0, 103);
+      grad.addColorStop(0, C.woodLight);
+      grad.addColorStop(0.35, C.wood);
+      grad.addColorStop(1, C.woodDark);
+      g.fillStyle = grad;
+      roundRect(g, 10, 94, fw, 9, 2);
+      g.fill();
+      g.strokeStyle = C.ink; g.lineWidth = 1.2; g.stroke();
+      g.fillStyle = 'rgba(55, 30, 14, 0.45)';
+      for (let x = 26; x < 10 + fw - 4; x += 18) g.fillRect(x, 95, 1.5, 7);
     }
 
-    // Walls rise bottom-up
+    // Walls (wood siding or brick courses, painted when paint step completes)
     const wf = frac('walls');
-    const wh = Math.round(18 * wf);
-    if (wh) {
-      const top = 32 - wh;
+    const wh = Math.round(52 * wf);
+    const wallTop = 94 - wh;
+    if (wh > 0) {
       const painted = w.parts.paint && w.parts.paint.done > 0 && w.wallColor;
       const base = painted ? HEX[w.wallColor] : w.wallMaterial === 'brick' ? C.brick : C.wood;
-      r(6, top, 28, wh, base);
+      const wGrad = g.createLinearGradient(18, wallTop, 104, 94);
+      wGrad.addColorStop(0, shade(base, 1.08));
+      wGrad.addColorStop(0.65, base);
+      wGrad.addColorStop(1, shade(base, 0.78));
+      g.fillStyle = wGrad;
+      g.fillRect(18, wallTop, 86, wh);
+
       if (w.wallMaterial === 'brick' && !painted) {
-        for (let y = 31; y >= top; y -= 3) {
-          r(6, y, 28, 1, C.mortar);
-          const off = ((31 - y) / 3) % 2 ? 3 : 0;
-          for (let x = 6 + off; x < 34; x += 6) r(x, Math.max(top, y - 2), 1, Math.min(2, y - top), C.mortar);
+        g.fillStyle = C.mortar;
+        for (let y = 94; y >= wallTop; y -= 8) {
+          g.fillRect(18, y - 1, 86, 1.4);
+          const off = (((94 - y) / 8) % 2) ? 9 : 0;
+          for (let x = 18 + off; x < 104; x += 18) {
+            const topY = Math.max(wallTop, y - 8);
+            g.fillRect(x, topY, 1.4, y - topY);
+          }
         }
       } else {
-        for (let y = 31; y >= top; y -= 3) r(6, y, 28, 1, shade(base, 0.82));
+        g.fillStyle = shade(base, 0.78);
+        for (let y = 94 - 8; y > wallTop; y -= 8) g.fillRect(18, y, 86, 1.3);
+        g.fillStyle = 'rgba(255,255,255,0.12)';
+        for (let y = 94 - 7; y > wallTop + 1; y -= 8) g.fillRect(19, y, 84, 1);
       }
-      r(6, top, 1, wh, shade(base, 0.7));
-      r(33, top, 1, wh, shade(base, 0.7));
+      // Corner trim boards & ink outline
+      g.fillStyle = shade(base, 0.72);
+      g.fillRect(18, wallTop, 4, wh);
+      g.fillRect(100, wallTop, 4, wh);
+      g.strokeStyle = C.ink; g.lineWidth = 1.4;
+      g.strokeRect(18, wallTop, 86, wh);
     }
 
-    // Scaffolding while the shell is going up
+    // Scaffolding while shell is under construction
     const shellBusy = (wf > 0 && wf < 1) || (wf === 1 && frac('roof') < 1);
     if (shellBusy) {
-      const top = wf < 1 ? 32 - wh - 3 : 10;
-      r(4, top, 1, 34 - top, C.pole); r(35, top, 1, 34 - top, C.pole);
-      for (let y = top + 2; y < 32; y += 5) { r(4, y, 3, 1, C.pole); r(33, y, 3, 1, C.pole); }
+      const top = wf < 1 ? wallTop - 8 : 30;
+      g.fillStyle = C.pole;
+      g.fillRect(12, top, 2.5, 102 - top);
+      g.fillRect(107, top, 2.5, 102 - top);
+      for (let y = top + 6; y < 94; y += 14) {
+        g.fillRect(12, y, 9, 2);
+        g.fillRect(101, y, 9, 2);
+      }
     }
 
-    // Door and window
+    // Arched Doorway + cozy blanket inside
     if (P.door && P.door.done) {
       const frame = w.doorColor ? HEX[w.doorColor] : C.woodDark;
-      r(16, 22, 8, 10, frame);
-      r(17, 23, 6, 9, C.dark);
-      r(17, 22, 6, 1, frame);
+      g.fillStyle = frame;
+      g.beginPath();
+      g.moveTo(46, 94); g.lineTo(46, 72);
+      g.arc(60, 72, 14, Math.PI, 0, false);
+      g.lineTo(74, 94); g.closePath();
+      g.fill();
+      g.strokeStyle = C.ink; g.lineWidth = 1.3; g.stroke();
+
+      g.fillStyle = C.dark;
+      g.beginPath();
+      g.moveTo(50, 94); g.lineTo(50, 73);
+      g.arc(60, 73, 10, Math.PI, 0, false);
+      g.lineTo(70, 94); g.closePath();
+      g.fill();
+
       const blanket = w.decor.find(function (d) { return d.item === 'blanket'; });
-      if (blanket) r(17, 30, 6, 2, HEX[blanket.color || 'blue']);
-    }
-    if (P.window && P.window.done) {
-      const glow = w.decor.some(function (d) { return d.item === 'lantern'; });
-      r(26, 18, 5, 5, C.woodDark);
-      r(27, 19, 3, 3, glow ? '#ffe7a3' : C.glass);
-      r(28, 19, 1, 3, C.woodDark); r(27, 20, 3, 1, C.woodDark);
+      if (blanket) {
+        const bc = HEX[blanket.color || 'blue'];
+        g.fillStyle = bc;
+        roundRect(g, 50, 88, 20, 6, 3); g.fill();
+        g.fillStyle = shade(bc, 1.25);
+        g.fillRect(52, 89, 16, 1.5);
+      }
     }
 
-    // Roof, course by course
+    // Window (warm golden glow when lantern is active!)
+    if (P.window && P.window.done) {
+      const glow = w.decor.some(function (d) { return d.item === 'lantern'; });
+      if (glow) {
+        const wg = g.createRadialGradient(87, 63, 2, 87, 63, 18);
+        wg.addColorStop(0, 'rgba(255, 224, 130, 0.45)');
+        wg.addColorStop(1, 'rgba(255, 224, 130, 0)');
+        g.fillStyle = wg;
+        g.fillRect(68, 45, 38, 36);
+      }
+      g.fillStyle = C.woodDark;
+      roundRect(g, 79, 55, 17, 17, 2); g.fill();
+      g.strokeStyle = C.ink; g.lineWidth = 1.2; g.stroke();
+      g.fillStyle = glow ? '#ffe599' : C.glass;
+      g.fillRect(81.5, 57.5, 12, 12);
+      g.fillStyle = 'rgba(255,255,255,0.45)';
+      g.fillRect(82.5, 58.5, 3, 4);
+      g.fillStyle = C.woodDark;
+      g.fillRect(86.8, 57.5, 1.6, 12);
+      g.fillRect(81.5, 62.8, 12, 1.6);
+    }
+
+    // Roof (gable, dome, or flat with shingle texture & highlight)
     const rf = frac('roof');
     if (rf > 0) {
-      const color = w.roofColor ? HEX[w.roofColor] : C.shingle;
+      const col = w.roofColor ? HEX[w.roofColor] : C.shingle;
+      g.save();
       if (w.roofStyle === 'flat') {
-        const rows = Math.max(1, Math.round(4 * rf));
-        for (let k = 0; k < rows; k++) r(2, 14 - k, 36, 1, k % 2 ? shade(color, 0.85) : color);
+        const h = Math.max(4, Math.round(12 * rf));
+        const grad = g.createLinearGradient(0, 44 - h, 0, 44);
+        grad.addColorStop(0, shade(col, 1.18));
+        grad.addColorStop(1, shade(col, 0.78));
+        g.fillStyle = grad;
+        roundRect(g, 8, 44 - h, 106, h, 3); g.fill();
+        g.strokeStyle = C.ink; g.lineWidth = 1.4; g.stroke();
+      } else if (w.roofStyle === 'dome') {
+        const h = Math.round(33 * rf);
+        g.beginPath();
+        g.ellipse(61, 45, 52, 33, 0, Math.PI, 0, false);
+        g.closePath();
+        g.clip();
+        g.fillStyle = col;
+        g.fillRect(8, 45 - h, 106, h + 1);
+        g.strokeStyle = shade(col, 0.8); g.lineWidth = 1.5;
+        for (let y = 42; y > 45 - h; y -= 6) { g.beginPath(); g.moveTo(8, y); g.lineTo(114, y); g.stroke(); }
+        g.strokeStyle = C.ink; g.lineWidth = 2;
+        g.beginPath(); g.ellipse(61, 45, 52, 33, 0, Math.PI, 0, false); g.stroke();
       } else {
-        const rows = Math.max(1, Math.round(11 * rf));
-        for (let k = 0; k < rows; k++) {
-          const hw = w.roofStyle === 'dome'
-            ? Math.round(Math.sqrt(Math.max(0, 16 * 16 - (k * 1.45) * (k * 1.45))) * 1.12)
-            : 18 - Math.round(k * 1.65);
-          if (hw <= 0) break;
-          r(20 - hw, 14 - k, hw * 2, 1, k % 2 ? shade(color, 0.85) : color);
+        // Classic pitched gable roof
+        const h = Math.round(33 * rf);
+        g.beginPath();
+        g.moveTo(7, 45);
+        g.lineTo(61, 11);
+        g.lineTo(115, 45);
+        g.closePath();
+        g.clip();
+        const rGrad = g.createLinearGradient(61, 11, 61, 45);
+        rGrad.addColorStop(0, shade(col, 1.2));
+        rGrad.addColorStop(1, shade(col, 0.8));
+        g.fillStyle = rGrad;
+        g.fillRect(7, 45 - h, 108, h + 2);
+        // Shingle courses
+        g.strokeStyle = shade(col, 0.68); g.lineWidth = 1.2;
+        for (let y = 41; y > 45 - h; y -= 6) {
+          g.beginPath(); g.moveTo(7, y); g.lineTo(115, y); g.stroke();
         }
+        g.strokeStyle = C.ink; g.lineWidth = 2.2;
+        g.beginPath(); g.moveTo(7, 45); g.lineTo(61, 11); g.lineTo(115, 45); g.closePath(); g.stroke();
       }
+      g.restore();
     }
 
     // Decorations
     const has = function (item) { return w.decor.filter(function (d) { return d.item === item; }); };
     const roofDone = rf === 1;
+
+    // Flag
     has('flag').slice(0, 1).forEach(function (d) {
-      const baseY = roofDone ? (w.roofStyle === 'flat' ? 10 : 3) : 26;
-      const x = roofDone ? 20 : 41;
-      r(x, baseY - 5, 1, roofDone ? 6 : 9, C.pole);
-      const c = HEX[d.color || 'red'];
-      r(x + 1, baseY - 5, 4, 1, c); r(x + 1, baseY - 4, 3, 1, c); r(x + 1, baseY - 3, 2, 1, c);
+      const baseY = roofDone ? (w.roofStyle === 'flat' ? 32 : 13) : 78;
+      const x = roofDone ? 61 : 124;
+      g.fillStyle = C.pole;
+      g.fillRect(x - 1, baseY - 14, 2, roofDone ? 16 : 24);
+      const fc = HEX[d.color || 'red'];
+      const wave = reduced ? 0 : Math.sin(t / 350) * 1.6;
+      g.fillStyle = fc;
+      g.beginPath();
+      g.moveTo(x + 1, baseY - 14);
+      g.lineTo(x + 15, baseY - 10 + wave);
+      g.lineTo(x + 1, baseY - 6);
+      g.closePath(); g.fill();
+      g.strokeStyle = C.ink; g.lineWidth = 1; g.stroke();
     });
+
+    // String lights draped under eaves
     if (has('lights').length && wf === 1) {
-      const colors = [HEX.yellow, HEX.pink, HEX.teal];
-      for (let i = 0, x = 4; x < 36; x += 3, i++) {
-        const on = reduced || Math.floor(t / 500 + i) % 3 !== 0;
-        r(x, 15 + (i % 2), 1, 1, on ? colors[i % 3] : 'rgba(255,255,255,0.15)');
+      const colors = [HEX.yellow, HEX.pink, HEX.teal, '#a5b4fc'];
+      g.strokeStyle = 'rgba(200, 210, 240, 0.35)'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(14, 46); g.quadraticCurveTo(61, 52, 108, 46); g.stroke();
+      for (let i = 0, x = 18; x <= 104; x += 10, i++) {
+        const y = 47 + Math.sin((x - 14) / 94 * Math.PI) * 3.5;
+        const on = reduced || Math.floor(t / 480 + i) % 3 !== 0;
+        const lc = colors[i % colors.length];
+        if (on) {
+          g.fillStyle = lc;
+          g.globalAlpha = 0.25;
+          g.beginPath(); g.arc(x, y, 4.5, 0, Math.PI * 2); g.fill();
+          g.globalAlpha = 1;
+        }
+        g.fillStyle = on ? lc : 'rgba(255,255,255,0.18)';
+        g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
       }
     }
-    if (has('lantern').length) {
-      g.globalAlpha = reduced ? 0.18 : 0.12 + 0.06 * Math.sin(t / 300);
-      r(11, 21, 5, 5, '#ffd66b');
-      r(12, 20, 3, 7, '#ffd66b');
-      g.globalAlpha = 1;
-      r(13, 20, 1, 2, C.dark); r(12, 22, 3, 3, '#ffd66b');
-    }
-    if (has('bell').length && P.door && P.door.done) { r(25, 21, 2, 2, '#e2b54a'); r(25, 23, 2, 1, '#b8892c'); }
-    has('flower').forEach(function (d, i) {
-      const x = [1, 38, 44][i];
-      r(x, 31, 1, 4, C.leaf); r(x - 1, 29, 3, 2, HEX[d.color || 'pink']); r(x, 30, 1, 1, HEX.yellow);
-    });
-    has('ball').slice(0, 1).forEach(function (d) { const c = HEX[d.color || 'red']; r(40, 32, 3, 3, c); r(40, 32, 1, 1, shade(c, 1.3)); });
-    if (has('bone').length) { r(22, 35, 4, 1, '#f1efe6'); r(21, 34, 1, 1, '#f1efe6'); r(26, 34, 1, 1, '#f1efe6'); }
-    if (has('bowl').length) { r(36, 33, 5, 2, '#6b7280'); r(37, 32, 3, 1, '#4a8fe0'); }
-    if (has('cactus').length) { r(47, 28, 2, 7, '#4c9a5a'); r(45, 30, 1, 2, '#4c9a5a'); r(46, 31, 1, 1, '#4c9a5a'); r(49, 29, 1, 2, '#4c9a5a'); }
-    if (has('mushroom').length) { r(0, 32, 4, 2, '#d9534f'); r(1, 32, 1, 1, '#fff'); r(1, 34, 2, 1, '#f1efe6'); }
-    if (has('sign').length) { r(51, 30, 1, 5, C.woodDark); r(48, 26, 7, 4, C.woodLight); r(49, 27, 5, 1, C.woodDark); r(49, 28, 3, 1, C.woodDark); }
 
-    // His pile of materials, stacked
-    let y = 34;
+    // Hanging lantern with warm volumetric halo
+    if (has('lantern').length) {
+      const pulse = reduced ? 0.28 : 0.22 + 0.08 * Math.sin(t / 320);
+      const lg = g.createRadialGradient(35, 69, 2, 35, 69, 17);
+      lg.addColorStop(0, 'rgba(255, 218, 110,' + pulse + ')');
+      lg.addColorStop(1, 'rgba(255, 218, 110, 0)');
+      g.fillStyle = lg;
+      g.beginPath(); g.arc(35, 69, 17, 0, Math.PI * 2); g.fill();
+      g.fillStyle = C.dark; g.fillRect(34, 58, 2, 6);
+      g.fillStyle = '#ffd966'; roundRect(g, 31, 64, 8, 9, 2); g.fill();
+      g.strokeStyle = C.ink; g.lineWidth = 1.1; g.stroke();
+    }
+
+    // Brass bell by the door
+    if (has('bell').length && P.door && P.door.done) {
+      g.fillStyle = '#eab308';
+      g.beginPath(); g.arc(77, 67, 3.2, Math.PI, 0); g.lineTo(80.8, 72); g.lineTo(73.2, 72); g.closePath(); g.fill();
+      g.strokeStyle = C.ink; g.lineWidth = 1; g.stroke();
+    }
+
+    // Flowers
+    has('flower').forEach(function (d, i) {
+      const x = [6, 114, 130][i];
+      if (!x) return;
+      g.strokeStyle = C.leaf; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x, 102); g.lineTo(x, 91); g.stroke();
+      g.fillStyle = HEX[d.color || 'pink'];
+      for (let a = 0; a < 5; a++) {
+        const ang = a * Math.PI * 0.4;
+        g.beginPath(); g.arc(x + Math.cos(ang) * 3, 89 + Math.sin(ang) * 3, 2.2, 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = HEX.yellow;
+      g.beginPath(); g.arc(x, 89, 1.8, 0, Math.PI * 2); g.fill();
+    });
+
+    // Ball
+    has('ball').slice(0, 1).forEach(function (d) {
+      const bc = HEX[d.color || 'red'];
+      g.fillStyle = bc;
+      g.beginPath(); g.arc(122, 98, 5, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = C.ink; g.lineWidth = 1.1; g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.45)';
+      g.beginPath(); g.arc(120.5, 96.3, 1.6, 0, Math.PI * 2); g.fill();
+    });
+
+    // Bone on porch
+    if (has('bone').length) {
+      g.fillStyle = '#f5f2e6'; g.strokeStyle = C.ink; g.lineWidth = 1;
+      g.fillRect(66, 99, 10, 3);
+      g.beginPath(); g.arc(66, 99.5, 2, 0, Math.PI * 2); g.arc(66, 102, 2, 0, Math.PI * 2);
+      g.arc(76, 99.5, 2, 0, Math.PI * 2); g.arc(76, 102, 2, 0, Math.PI * 2); g.fill();
+    }
+
+    // Water bowl
+    if (has('bowl').length) {
+      g.fillStyle = '#64748b';
+      g.beginPath(); g.moveTo(106, 102); g.lineTo(108, 96); g.lineTo(118, 96); g.lineTo(120, 102); g.closePath(); g.fill();
+      g.strokeStyle = C.ink; g.lineWidth = 1; g.stroke();
+      g.fillStyle = '#38bdf8'; g.fillRect(109, 96, 8, 2);
+    }
+
+    // Cactus
+    if (has('cactus').length) {
+      g.fillStyle = '#4c9a5a'; g.strokeStyle = C.ink; g.lineWidth = 1;
+      roundRect(g, 138, 84, 6, 18, 3); g.fill(); g.stroke();
+      roundRect(g, 133, 90, 6, 4, 2); g.fill();
+      roundRect(g, 143, 88, 6, 4, 2); g.fill();
+    }
+
+    // Spotted mushroom
+    if (has('mushroom').length) {
+      g.fillStyle = '#f1efe6'; g.fillRect(4, 96, 5, 6);
+      g.fillStyle = '#e0524d';
+      g.beginPath(); g.arc(6.5, 96, 6, Math.PI, 0); g.closePath(); g.fill();
+      g.strokeStyle = C.ink; g.lineWidth = 1; g.stroke();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(5, 93.5, 1.2, 0, Math.PI * 2); g.arc(8.5, 94, 1, 0, Math.PI * 2); g.fill();
+    }
+
+    // Wooden sign
+    if (has('sign').length) {
+      g.fillStyle = C.woodDark; g.fillRect(150, 88, 3, 14);
+      g.fillStyle = C.woodLight; roundRect(g, 142, 78, 19, 11, 2); g.fill();
+      g.strokeStyle = C.ink; g.lineWidth = 1; g.stroke();
+      g.fillStyle = C.woodDark; g.fillRect(145, 81, 13, 1.8); g.fillRect(145, 84.5, 9, 1.8);
+    }
+
+    // Material pile neatly stacked on the right edge
+    let y = 102;
     const pile = w.pile || {};
-    const stack = function (n, h, draw) { for (let i = 0; i < Math.min(n || 0, 4); i++) { draw(y - h + 1); y -= h; } };
-    stack(pile.plank, 1, function (yy) { r(53, yy, 7, 1, C.wood); r(53, yy, 1, 1, C.woodDark); });
-    stack(pile.brick, 2, function (yy) { r(54, yy, 5, 2, C.brick); r(54, yy + 1, 5, 1, C.mortar); });
-    stack(pile.shingle, 1, function (yy) { r(54, yy, 5, 1, C.shingle); });
-    if (pile.paint) { r(55, y - 3, 3, 3, '#cfd3e0'); r(55, y - 3, 3, 1, HEX.white); y -= 4; }
+    const stack = function (n, h, draw) { for (let i = 0; i < Math.min(n || 0, 4); i++) { draw(y - h); y -= h; } };
+    stack(pile.plank, 4, function (yy) {
+      g.fillStyle = C.wood; g.fillRect(157, yy, 20, 3.5);
+      g.fillStyle = C.woodDark; g.fillRect(157, yy, 3, 3.5);
+      g.strokeStyle = C.ink; g.lineWidth = 0.8; g.strokeRect(157, yy, 20, 3.5);
+    });
+    stack(pile.brick, 6, function (yy) {
+      g.fillStyle = C.brick; g.fillRect(159, yy, 16, 5.5);
+      g.strokeStyle = C.mortar; g.lineWidth = 1; g.strokeRect(159, yy, 16, 5.5);
+    });
+    stack(pile.shingle, 4, function (yy) {
+      g.fillStyle = C.shingle; g.fillRect(159, yy, 16, 3.5);
+    });
+    if (pile.paint) {
+      g.fillStyle = '#cbd5e1'; roundRect(g, 162, y - 10, 10, 10, 1.5); g.fill();
+      g.fillStyle = '#f8fafc'; g.fillRect(162, y - 10, 10, 2.5);
+      g.strokeStyle = C.ink; g.lineWidth = 0.9; g.stroke();
+    }
   }
 
   function workStatus() {
     return worldState && worldState.lastBuild ? WORK[worldState.lastBuild.part] : 'building';
   }
 
-  // He walks over, faces the house, and gets to work for a few seconds.
+  // Pepper puts on his builder hard hat & mini hammer, trots to the house, and builds!
   function workOnHouse() {
     if (pet.busy && pet.busy !== 'listening') return;
     const was = pet.busy;
     pet.busy = 'working';
     updateStatus();
+    drawPepperCanvas(true);
     const done = function () {
       if (pet.busy === 'working') pet.busy = was === 'listening' && chat.open ? 'listening' : null;
+      if (pet.mode === 'work') setMode(chat.open ? 'sit' : 'idle');
       updateStatus();
+      drawPepperCanvas(true);
     };
     if (reduced) { setTimeout(done, 3000); return; }
-    walkTo(HOUSE_DOOR_X + 26, false);
+    walkTo(HOUSE_DOOR_X + 36, false);
     let n = 0;
     const hammer = setInterval(function () {
-      if (pet.mode === 'walk') return;
+      if (pet.mode === 'walk' || pet.mode === 'run') return;
       pet.facing = -1;
-      setMode(n % 2 ? 'sit' : 'alert');
+      setMode('work');
       spark();
-      if (++n > 7) { clearInterval(hammer); setMode('sit'); done(); }
-    }, 450);
+      if (++n > 7) { clearInterval(hammer); done(); }
+    }, 440);
   }
 
   function spark() {
     if (!sparksEl) return;
     const s = el('i', null, n2('tok', 'tap', '✦'));
-    s.style.left = (22 + Math.random() * 40) + 'px';
+    s.style.left = (24 + Math.random() * 48) + 'px';
     sparksEl.appendChild(s);
     setTimeout(function () { s.remove(); }, 900);
   }
@@ -779,8 +1278,7 @@
     const id = state.lastBuild && state.lastBuild.id;
     if (!first && id && id !== seenBuild) workOnHouse();
     seenBuild = id || null;
-    // Only string lights and lanterns flicker; otherwise draw once per change.
-    houseAnimates = !reduced && (state.decor || []).some(function (d) { return d.item === 'lights' || d.item === 'lantern'; });
+    houseAnimates = !reduced && (state.decor || []).some(function (d) { return d.item === 'lights' || d.item === 'lantern' || d.item === 'flag'; });
     drawHouse(reduced ? 0 : performance.now());
     schedule();
     noticeChanges(state);
@@ -795,20 +1293,16 @@
       .catch(function () { /* the house can wait */ });
   }
 
-  // David's agents, on a little screen on the wall (public repos only).
   function renderFleet(f) {
     if (!fleetEl) return;
-    // No feed at all (not configured, or Longhouse unreachable): no screen, rather than a broken one.
     fleetEl.hidden = !f || !f.updatedAt;
     const lights = fleetEl.querySelector('.ph-leds');
     lights.textContent = '';
     const working = f && f.sessions ? f.sessions.filter(function (s) { return s.state === 'working'; }) : [];
-    // Bright for public repos, dim for everything else (a count, no names).
     const priv = f && f.otherWorking ? f.otherWorking : 0;
     const total = Math.min(working.length + priv, 6);
     for (let i = 0; i < total; i++) {
       const led = el('i', i < working.length ? null : 'priv');
-      // Staggered, but on the 1/12 s clock the rest of the page animates on.
       led.style.animationDelay = Math.round(((i * 0.37) % 1.5) * 12) / 12 + 's';
       lights.appendChild(led);
     }
@@ -818,7 +1312,8 @@
     if (working.length) parts.push(working.length + ' on ' + repos.join(', '));
     if (f && f.waiting) parts.push(f.waiting + ' waiting on him');
     if (priv) parts.push(priv + ' on other projects');
-    fleetEl.title = parts.length ? "david's agents working: " + parts.join(', ') : "david's agents are quiet right now";
+    fleetEl.title = parts.length ? "david's agents: " + parts.join(', ') + ' (click to ask pepper)' : "david's agents are quiet (click to ask pepper)";
+    fleetEl.setAttribute('aria-label', fleetEl.title);
   }
 
   const POLL_MS = 60000;
@@ -853,7 +1348,6 @@
     needEl.hidden = false;
   }
 
-  // What happened on the house since this browser last looked, once, on return.
   function noticeChanges(state) {
     const latest = (state.recent || []).reduce(function (m, r) { return Math.max(m, r.ts); }, 0);
     if (!latest) return;
@@ -919,7 +1413,6 @@
       : w.needs && w.needs.length
         ? 'needs ' + w.needs.map(function (n) { return n.count + ' ' + ITEM_LABEL[n.item] + (n.count > 1 && n.item !== 'paint' ? 's' : ''); }).join(', ')
         : w.complete ? 'finished! bring him something to decorate it' : 'has what he needs, working on it';
-    // This visitor's own mark on the house, the newest one.
     const yours = projectEl.querySelector('.pc-proj-yours');
     yours.textContent = w.yours && w.yours.length ? w.yours[0] : '';
     yours.hidden = !yours.textContent;
@@ -985,6 +1478,7 @@
       addPepper(data.built && THANKS[item] ? THANKS[item]
         : decor ? '*wag* for my house? i love it. thank you!'
           : '*adds it to the pile* thank you!');
+      playEmote(data.built ? 'working' : 'happy');
       applyWorld(data.state);
     } else if (data && data.reason === 'limited') {
       addPepper("you've already helped a lot today. come back tomorrow? *wag*");
@@ -997,6 +1491,47 @@
   }
 
   // ============================================================
+  // Page awareness & gentle section spotlighting
+  // ============================================================
+
+  function currentPageSection() {
+    const headings = document.querySelectorAll('h1, h2.section-title, article.feature h3, .project-name');
+    let best = null;
+    let bestDist = Infinity;
+    const mid = window.innerHeight * 0.38;
+    for (let i = 0; i < headings.length; i++) {
+      const r = headings[i].getBoundingClientRect();
+      if (r.bottom < 0 || r.top > window.innerHeight) continue;
+      const d = Math.abs(r.top - mid);
+      if (d < bestDist) { bestDist = d; best = headings[i].textContent.trim(); }
+    }
+    return best ? best.slice(0, 60) : null;
+  }
+
+  const HIGHLIGHT_SELECTORS = {
+    about: 'header',
+    writing: '.writing, .latest-writing, a[href^="/blog"]',
+    projects: 'section.projects',
+    g55: '[data-umami-event-project="g55"]',
+    longhouse: '[data-umami-event-project="longhouse"]',
+    rayban: '[data-umami-event-project="rayban"]',
+    hdrpop: '[data-umami-event-project="hdrpop"]',
+    floodmap: '[data-umami-event-project="floodmap"]',
+  };
+
+  function spotlightTarget(key) {
+    if (!key || !HIGHLIGHT_SELECTORS[key]) return;
+    const hit = document.querySelector(HIGHLIGHT_SELECTORS[key]);
+    if (!hit) return;
+    const card = hit.closest('article.feature, a.project, section, header') || hit;
+    try { card.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' }); } catch { /* ignore */ }
+    card.classList.remove('pepper-spotlight');
+    void card.offsetWidth;
+    card.classList.add('pepper-spotlight');
+    setTimeout(function () { card.classList.remove('pepper-spotlight'); }, 2400);
+  }
+
+  // ============================================================
   // Voice: one thought on arrival
   // ============================================================
 
@@ -1006,10 +1541,9 @@
     bubble.textContent = '';
     appendRich(bubble, text, true);
     bubble.hidden = false;
-    // Point the bubble's tail at Pepper wherever he is standing.
     const r = stage.getBoundingClientRect();
     const br = bubble.getBoundingClientRect();
-    const anchor = r.left + pet.x + FRAME_W * pet.scale / 2 - br.left;
+    const anchor = r.left + pet.x + pet.displayW / 2 - br.left;
     bubble.style.setProperty('--tail', Math.max(18, Math.min(br.width - 18, anchor)) + 'px');
     requestAnimationFrame(function () { bubble.classList.add('on'); });
     clearTimeout(bubbleTimer);
@@ -1031,8 +1565,6 @@
     return null;
   }
 
-  // Just enough for Pepper to notice someone: where in the world (by timezone),
-  // their language, phone or not, and their browser. Nothing finer-grained.
   function visitorTraits() {
     let timezone = null;
     try { timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* fine */ }
@@ -1044,7 +1576,6 @@
     };
   }
 
-  // One call on arrival: the server remembers the visit and may answer with a thought.
   async function hello() {
     try {
       const res = await fetch('/api/pepper/hello', {
@@ -1065,7 +1596,7 @@
   }
 
   // ============================================================
-  // Chat panel
+  // Chat panel (with live agentic tool traces & rich link cards)
   // ============================================================
 
   function scrollDown() { log.scrollTop = log.scrollHeight; }
@@ -1081,6 +1612,29 @@
     const m = el('div', 'pc-msg from-visitor');
     appendRich(m, text, false);
     return add(m);
+  }
+
+  const KIND_BADGE = { post: 'post', project: 'project', digest: 'hn brief', repo: 'repo' };
+  function addCards(cards) {
+    if (!Array.isArray(cards) || !cards.length) return;
+    const wrap = el('div', 'pc-cards');
+    cards.slice(0, 2).forEach(function (c) {
+      if (!c || !c.url || !c.title) return;
+      const a = el('a', 'pc-link-card');
+      a.href = c.url;
+      if (/^https?:/i.test(c.url) && c.url.indexOf(location.origin) !== 0) {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+      }
+      const meta = el('span', 'pc-lc-top');
+      meta.appendChild(el('span', 'pc-lc-kind', KIND_BADGE[c.kind] || 'link'));
+      meta.insertAdjacentHTML('beforeend', ARROW);
+      a.appendChild(meta);
+      a.appendChild(el('b', 'pc-lc-title', c.title));
+      if (c.subtitle) a.appendChild(el('span', 'pc-lc-sub', c.subtitle));
+      wrap.appendChild(a);
+    });
+    if (wrap.childNodes.length) add(wrap);
   }
 
   function formatWhen(d) {
@@ -1116,15 +1670,38 @@
     return add(row);
   }
 
-  let typingEl = null;
+  let typingEl = null, traceEl = null;
   function showTyping() {
     if (typingEl) return;
     typingEl = el('div', 'pc-typing');
-    typingEl.setAttribute('aria-label', 'Pepper is typing');
+    typingEl.setAttribute('aria-label', 'Pepper is thinking');
     typingEl.innerHTML = '<i></i><i></i><i></i>';
     add(typingEl);
   }
-  function hideTyping() { if (typingEl) { typingEl.remove(); typingEl = null; } }
+  function showTrace(trace) {
+    if (!trace || !trace.label) return;
+    if (!traceEl) {
+      traceEl = el('div', 'pc-trace');
+      if (typingEl && typingEl.parentNode === log) log.insertBefore(traceEl, typingEl);
+      else add(traceEl);
+    }
+    const row = el('div', 'pc-trace-step');
+    row.appendChild(el('span', 'pc-trace-arrow', '↳'));
+    row.appendChild(el('span', null, trace.label));
+    traceEl.appendChild(row);
+    scrollDown();
+    pet.traceLabel = trace.label;
+    pet.toolGear = trace.gear || 'glasses';
+    updateStatus();
+    drawPepperCanvas(true);
+  }
+  function hideTyping() {
+    if (typingEl) { typingEl.remove(); typingEl = null; }
+    if (traceEl) { traceEl.classList.add('is-done'); traceEl = null; }
+    pet.traceLabel = null;
+    pet.toolGear = null;
+    drawPepperCanvas(true);
+  }
 
   function clearChips() { if (chat.chips) { chat.chips.remove(); chat.chips = null; } }
 
@@ -1217,8 +1794,15 @@
     const head = el('div', 'pc-head');
     const who = el('div', 'pc-who');
     who.appendChild(el('b', null, 'Chat with Pepper'));
-    who.appendChild(el('small', null, 'knows david’s work · carries messages'));
+    who.appendChild(el('small', null, 'reads posts · carries notes'));
     head.appendChild(who);
+
+    gearPanelBtn = el('button', 'pc-gear-pill' + (pet.wardrobe !== 'auto' ? ' is-active' : ''), WARDROBE_LABEL[pet.wardrobe]);
+    gearPanelBtn.type = 'button';
+    gearPanelBtn.title = 'Swap Pepper’s layered gear';
+    gearPanelBtn.addEventListener('click', cycleWardrobe);
+    head.appendChild(gearPanelBtn);
+
     const x = el('button', 'pc-close');
     x.type = 'button';
     x.setAttribute('aria-label', 'Close chat');
@@ -1235,7 +1819,7 @@
     input.type = 'text';
     input.autocomplete = 'off';
     input.maxLength = MAX_LEN;
-    input.placeholder = 'Ask Pepper, or say “tell david…”';
+    input.placeholder = 'Ask about a post, fleet, or “tell david…”';
     input.setAttribute('aria-label', 'Message Pepper');
     sendBtn = el('button', 'pc-send');
     sendBtn.type = 'submit';
@@ -1304,7 +1888,7 @@
   }
 
   // ============================================================
-  // Server
+  // Server (with SSE agentic tool-trace streaming)
   // ============================================================
 
   function fetchHistory() {
@@ -1331,6 +1915,7 @@
     }
     if (messages.length === 0) {
       addPepper(GREETING);
+      addChips(['what is david building?', 'summarize a blog post', 'help with your house']);
     } else {
       messages.forEach(function (m) {
         if (!m || typeof m.text !== 'string') return;
@@ -1359,6 +1944,53 @@
     }
   }
 
+  async function streamChatRequest(payload, onTrace) {
+    const res = await fetch('/api/pepper/chat/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok || !res.body || typeof TextDecoder === 'undefined') {
+      const fb = await fetch('/api/pepper/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      let j = null;
+      try { j = await fb.json(); } catch { j = null; }
+      return { status: fb.status, data: j };
+    }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    let finalData = null;
+    let finalStatus = 200;
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      buf += dec.decode(chunk.value, { stream: true });
+      const blocks = buf.split('\n\n');
+      buf = blocks.pop() || '';
+      for (let i = 0; i < blocks.length; i++) {
+        const lines = blocks[i].split('\n');
+        let ev = 'message', dataStr = '';
+        for (let j = 0; j < lines.length; j++) {
+          if (lines[j].startsWith('event:')) ev = lines[j].slice(6).trim();
+          else if (lines[j].startsWith('data:')) dataStr += lines[j].slice(5).trim();
+        }
+        if (!dataStr) continue;
+        let parsed = null;
+        try { parsed = JSON.parse(dataStr); } catch { continue; }
+        if (ev === 'trace') onTrace(parsed);
+        else if (ev === 'done') {
+          finalStatus = parsed.status || 200;
+          finalData = parsed;
+        }
+      }
+    }
+    return { status: finalStatus, data: finalData };
+  }
+
   async function send(text, via) {
     if (chat.sending) return;
     text = String(text).slice(0, MAX_LEN);
@@ -1370,17 +2002,17 @@
     pet.busy = 'thinking';
     if (pet.mode !== 'run') setMode('alert');
     updateStatus();
+    drawPepperCanvas(true);
 
     let data = null;
     let status = 0;
     try {
-      const res = await fetch('/api/pepper/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ visitorId: visitorId(), text: text, page: location.pathname, via: via, timezone: tz }),
-      });
-      status = res.status;
-      try { data = await res.json(); } catch { data = null; }
+      const out = await streamChatRequest(
+        { visitorId: visitorId(), text: text, page: location.pathname, section: currentPageSection(), via: via, timezone: tz },
+        showTrace
+      );
+      status = out.status;
+      data = out.data;
     } catch {
       status = 0;
     }
@@ -1393,6 +2025,7 @@
 
     if (status === 200 && data && typeof data.say === 'string') {
       if (data.say) addPepper(data.say);
+      if (data.cards && data.cards.length) addCards(data.cards);
       if (data.relay && data.relay.status) {
         addStatus(data.relay.status);
         if (data.relay.status === 'sent') {
@@ -1405,6 +2038,8 @@
       if (data.telegramLink) chat.telegramLink = data.telegramLink;
       if (data.askContact && !chat.contactEmail) addContactCard();
       if (data.world && data.world.state) applyWorld(data.world.state);
+      if (data.emote && !(data.relay && data.relay.status === 'sent')) playEmote(data.emote);
+      if (data.highlight) spotlightTarget(data.highlight);
       addChips(data.options);
     } else if (data && typeof data.say === 'string' && data.say) {
       addPepper(data.say);
@@ -1412,6 +2047,7 @@
       addPepper(FALLBACK);
     }
     updateStatus();
+    drawPepperCanvas(true);
     if (chat.open) input.focus();
   }
 
@@ -1424,7 +2060,6 @@
       try { msg = JSON.parse(ev.data); } catch { return; }
       if (msg && typeof msg.text === 'string') onDavidReply(msg);
     });
-    // Every (re)connect: a reply may have landed while no stream was listening.
     es.addEventListener('open', catchUp);
   }
 
@@ -1443,7 +2078,7 @@
   function onDavidReply(msg) {
     if (msg.ts && (!chat.lastDavidTs || msg.ts > chat.lastDavidTs)) chat.lastDavidTs = msg.ts;
     if (!chat.loaded) {
-      chat.historyPromise = null; // refetch on open so history includes it
+      chat.historyPromise = null;
       setUnread(true);
       arriveWithLetter();
       say('*ears perk* david wrote back! ' + TAP + ' me', 9000);
@@ -1457,7 +2092,8 @@
         pet.x = pet.width + 4;
         pet.carrying = true;
         pet.busy = 'letter';
-        walkTo(maxX() * 0.55, true);
+        drawPepperCanvas(true);
+        walkTo(maxX() * 0.58, true);
         setTimeout(letterRead, 2200);
       }
     } else {
@@ -1476,6 +2112,7 @@
   function init() {
     root = el('div', 'pepper');
     root.dataset.mode = 'sit';
+    root.dataset.tod = timeOfDayBucket();
     if (reduced) root.classList.add('still');
 
     bubble = el('div', 'pepper-bubble');
@@ -1490,9 +2127,10 @@
     root.appendChild(home);
     document.body.appendChild(root);
 
+    loadSpriteAssets();
     visitorId();
     measure();
-    pet.x = maxX() * 0.7;
+    pet.x = maxX() * 0.72;
     pet.targetX = pet.x;
     pet.lastPoke = performance.now();
     render();
@@ -1508,8 +2146,6 @@
     }
 
     poll();
-    // World and fleet refresh once a minute while someone is here; an idle
-    // or hidden page skips it and catches up when they come back (onEnergy).
     setInterval(function () { if (energy !== 'still' && !document.hidden) poll(); }, POLL_MS);
 
     fetch('/api/pepper/day')
@@ -1522,13 +2158,11 @@
       })
       .catch(function () { /* fixed lines are fine */ });
 
-    // /m/<token> links from Pepper's emails land on /?pepper=open.
     if (/[?&]pepper=open\b/.test(location.search)) {
       try { history.replaceState(null, '', location.pathname + location.hash); } catch { /* ignore */ }
       open();
     }
 
-    // Returning visitor with a letter waiting: Pepper is holding it.
     fetchHistory().then(function (data) {
       let letterWaiting = false;
       if (data && data.relayed) {
@@ -1548,11 +2182,10 @@
         pet.busy = 'letter';
         pet.carrying = true;
         updateStatus();
+        drawPepperCanvas(true);
         render();
         setTimeout(function () { say('*wag* david wrote back while you were gone. ' + TAP + ' me', 9000); }, 1200);
       }
-      // Always say hello to the server (it remembers the visit); the bubble
-      // only shows when Pepper is not already holding a letter.
       setTimeout(hello, 1400);
     });
   }
@@ -1561,6 +2194,10 @@
     open: open,
     close: close,
     isOpen: function () { return chat.open; },
+    tossTreat: tossTreat,
+    setGear: setGear,
+    setMode: setMode,
+    playEmote: playEmote,
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

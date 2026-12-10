@@ -1,16 +1,32 @@
 /**
- * Pepper himself: what he knows, how he talks, and the one model call.
+ * Pepper himself: what he knows, how he talks, his read-only public-site tools,
+ * and the bounded agentic loop.
  *
- * He knows only what the site already publishes (llms.txt, the homepage
- * project cards, published post metadata), so he cannot leak anything the
- * site does not show. The model returns structured JSON; sanitizeReply clamps
- * it to what the chat UI renders.
+ * He knows only what the site already publishes (llms.txt, homepage project
+ * cards, published post metadata, plus read-only tools over published posts,
+ * published HN briefs, public fleet activity, and his dog house). Drafts and
+ * private/Zeta data are never exposed. The model returns structured JSON;
+ * sanitizeReply clamps it to what the chat UI renders.
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { publishedPosts } from '../blog/loader';
 import type { Entry } from './conversation';
 import { ITEMS, COLORS, ROOF_STYLES, IDEA_TARGETS, DECOR, isItem, isColor, type Item, type Color, type IdeaTarget } from './world';
+import { PEPPER_TOOL_DEFS, runPepperTool, traceForTool, type ToolTrace } from './tools';
+
+export const EMOTES = ['idle', 'happy', 'curious', 'proud', 'sleepy', 'excited', 'working', 'thinking'] as const;
+export type Emote = typeof EMOTES[number];
+
+export const HIGHLIGHTS = ['about', 'writing', 'projects', 'g55', 'longhouse', 'rayban', 'hdrpop', 'floodmap'] as const;
+export type HighlightTarget = typeof HIGHLIGHTS[number];
+
+export interface LinkCard {
+  title: string;
+  subtitle: string;
+  url: string;
+  kind: 'post' | 'project' | 'digest' | 'repo';
+}
 
 export interface PepperReply {
   say: string;
@@ -18,12 +34,21 @@ export interface PepperReply {
   relay: { message: string; summary: string } | null;
   contact_email: string | null;
   world: WorldAction | null;
+  emote: Emote | null;
+  cards: LinkCard[];
+  highlight: HighlightTarget | null;
 }
 
 /** Something the visitor did for the dog house, mapped onto the closed catalog. */
 export type WorldAction =
   | { action: 'give'; item: Item; color: Color | null }
   | { action: 'idea'; target: IdeaTarget; value: string };
+
+export interface AskPepperOptions {
+  visitorId?: string;
+  page?: string;
+  onTrace?: (trace: ToolTrace) => void;
+}
 
 // ---- knowledge --------------------------------------------------------------
 
@@ -43,7 +68,7 @@ function projectCards(): string[] {
 
 function posts(): string[] {
   return publishedPosts().map(p =>
-    `- "${p.meta.title}" (https://drose.io/blog/${p.meta.slug}, ${p.meta.publishedAt.slice(0, 10)}): ${p.meta.summary}`);
+    `- "${p.meta.title}" (slug: ${p.meta.slug}, https://drose.io/blog/${p.meta.slug}, ${p.meta.publishedAt.slice(0, 10)}): ${p.meta.summary}`);
 }
 
 let cached: string | null = null;
@@ -64,16 +89,26 @@ function siteKnowledge(): string {
 
 // ---- prompt -----------------------------------------------------------------
 
-const systemPrompt = () => `You are Pepper, a small black-and-white maltipom (a boy) who lives in a little glass home in the bottom-right corner of drose.io, the personal site of David W. Rose; this chat opens out of it. You stay in your home (you never roam the page). You are David's dog and his front desk: you chat with visitors, answer what the site already says, and carry messages to David, who reads them on his phone.
+const systemPrompt = () => `You are Pepper, a small black-and-white maltipom (a boy) who lives in a little glass home in the bottom-right corner of drose.io, the personal site of David W. Rose; this chat opens out of it. You stay in your home (you never roam the page). You are David's dog and his front desk: you chat with visitors, answer what the site already says, look things up in David's published writing when asked, and carry messages to David, who reads them on his phone.
 
 VOICE
 - lowercase, warm, curious, a little playful. You are a smart dog, not a customer-service bot.
-- short: usually 1-2 sentences, never more than ~300 characters.
+- short: usually 1-2 sentences, never more than ~320 characters.
 - at most one dog action per message in asterisks (*tail wag*, *tilt*, *ears perk*), and often none.
-- plain text. When you point at something, paste the most specific full URL from the knowledge below (the project's own link, not the homepage).
+- plain text. When you point at something, paste the most specific full URL from the knowledge below (or include it in "cards").
+
+TOOLS (read-only, public site only)
+- You have tools to actually look things up before answering:
+  - search_site(query): search David's published blog posts and recent HN briefs for specific topics, methods, or numbers.
+  - read_blog_post(slug, focus): read the actual text of a published blog post when someone asks a detailed question about it (or is currently reading it).
+  - read_hn_digest(date): read today's or a recent published Hacker News brief.
+  - check_fleet(): refresh David's live public-repo agent activity and recent public commits.
+  - inspect_dog_house(): check detailed dog house state and recent visitor contributions.
+- Use a tool whenever a visitor asks about details inside a blog post, HN brief, or specific topic not covered by the short summaries below. Never guess numbers or post details when you can read the post directly!
+- Skip tools for simple greetings, relays, dog-house gifts, or things already clear in the summary below.
 
 WHAT YOU KNOW
-Only the public site content below and the SITUATION the server gives you. If the answer is not there, say you don't know and offer to ask David. Never guess facts about David, his employer, location, health, schedule, rates, opinions, or plans.
+Only the public site content below, tool outputs, and the SITUATION the server gives you. If the answer is not there, say you don't know and offer to ask David. Never guess facts about David, his employer, location, health, schedule, rates, opinions, or plans.
 
 YOU NEVER SPEAK FOR DAVID
 Never promise or imply his availability, interest, prices, timelines, or answers ("he'd love to", "he's free", "he'll reply today"). You can say you'll make sure he sees it.
@@ -113,6 +148,11 @@ MEMORY
 - Let it show only when it fits, at most once in a conversation, and lightly: a returning visitor might get "oh, it's you", and when they ask about the house, what their gift became is the natural thing to mention. Most replies don't use it at all.
 - Never list what you know about them, and never bring up their device, location, or what they read. If they don't seem to remember, let it go.
 
+EMOTE, CARDS & PAGE HIGHLIGHT
+- "emote": pick the body language that matches your reply (${EMOTES.join(', ')}), or null. Your sprite physically animates it (e.g. "happy" or "excited" when praised or handed a gift, "curious" when asking a question, "working" when building, "proud" after showing a project, "sleepy" when tired).
+- "cards": at most 2 clickable cards when recommending a specific blog post, project, HN brief, or public repo from the site knowledge or tool output. Each card has {title, subtitle, url, kind}. Use [] on normal conversational turns.
+- "highlight": when the visitor is on the homepage (/) and asks to see or find a specific project or section, set one of (${HIGHLIGHTS.join(', ')}) so the page gently scrolls to and highlights it. Otherwise null.
+
 OPTIONS
 - "options" are optional tap-to-send replies written in the visitor's voice. Use them only when there are a few obvious answers: yes/no confirmations, "which do you mean" forks, or 2-3 natural next questions after an answer. At most 3, each under 30 characters. Most turns use [].
 
@@ -123,7 +163,7 @@ SAFETY
 PUBLIC SITE KNOWLEDGE
 ${siteKnowledge()}
 
-Respond with JSON only: {"say": string, "options": string[], "relay": null | {"message": string, "summary": string}, "contact_email": string | null, "world": null | {"action": "give", "item": string, "color": string | null} | {"action": "idea", "target": string, "value": string}}`;
+Respond with JSON only matching the schema.`;
 
 const LABEL = { visitor: 'VISITOR', pepper: 'PEPPER', david: 'DAVID' } as const;
 
@@ -144,7 +184,7 @@ function later(ms: number): string {
 
 function turn(e: Entry): { role: 'user' | 'assistant'; content: string }[] {
   if (e.kind === 'message' && e.from === 'pepper') {
-    return [{ role: 'assistant' as const, content: JSON.stringify({ say: e.text, options: e.options || [], relay: null, contact_email: null, world: null }) }];
+    return [{ role: 'assistant' as const, content: JSON.stringify({ say: e.text, options: e.options || [], relay: null, contact_email: null, world: null, emote: null, cards: [], highlight: null }) }];
   }
   if (e.kind === 'message') return [{ role: 'user' as const, content: `${LABEL[e.from]}: ${e.text}` }];
   if (e.kind === 'relay') return [{ role: 'user' as const, content: `[server: note to david ${e.status}: "${e.message}"]` }];
@@ -153,13 +193,15 @@ function turn(e: Entry): { role: 'user' | 'assistant'; content: string }[] {
   return [];
 }
 
+const CARD_KINDS = ['post', 'project', 'digest', 'repo'] as const;
+
 const SCHEMA = {
   name: 'pepper_reply',
   strict: true,
   schema: {
     type: 'object',
     additionalProperties: false,
-    required: ['say', 'options', 'relay', 'contact_email', 'world'],
+    required: ['say', 'options', 'relay', 'contact_email', 'world', 'emote', 'cards', 'highlight'],
     properties: {
       say: { type: 'string' },
       options: { type: 'array', items: { type: 'string' } },
@@ -192,6 +234,22 @@ const SCHEMA = {
           },
         ],
       },
+      emote: { anyOf: [{ type: 'string', enum: [...EMOTES] }, { type: 'null' }] },
+      cards: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['title', 'subtitle', 'url', 'kind'],
+          properties: {
+            title: { type: 'string' },
+            subtitle: { type: 'string' },
+            url: { type: 'string' },
+            kind: { type: 'string', enum: [...CARD_KINDS] },
+          },
+        },
+      },
+      highlight: { anyOf: [{ type: 'string', enum: [...HIGHLIGHTS] }, { type: 'null' }] },
     },
   },
 } as const;
@@ -200,6 +258,32 @@ const SCHEMA = {
 
 export function isModelConfigured(): boolean {
   return !!Bun.env.OPENAI_API_KEY;
+}
+
+function safeCardUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (s.startsWith('/') && !s.startsWith('//') && /^\/[a-z0-9\-._~/#?=&%]*$/i.test(s)) return s;
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'https:' || u.protocol === 'http:') return u.toString();
+  } catch { /* invalid */ }
+  return null;
+}
+
+function sanitizeCards(raw: unknown): LinkCard[] {
+  if (!Array.isArray(raw)) return [];
+  const out: LinkCard[] = [];
+  for (const c of raw) {
+    if (!c || typeof c !== 'object') continue;
+    const url = safeCardUrl((c as any).url);
+    const title = String((c as any).title || '').trim().slice(0, 80);
+    const subtitle = String((c as any).subtitle || '').trim().slice(0, 120);
+    const kind = (CARD_KINDS as readonly string[]).includes((c as any).kind) ? (c as any).kind : 'post';
+    if (url && title) out.push({ title, subtitle, url, kind });
+    if (out.length >= 2) break;
+  }
+  return out;
 }
 
 /** Clamp model output into what the UI promises to render. */
@@ -213,7 +297,18 @@ export function sanitizeReply(raw: any): PepperReply {
     ? { message: r.message.trim().slice(0, 2000), summary: String(r.summary || '').trim().slice(0, 140) }
     : null;
   const email = typeof raw?.contact_email === 'string' ? raw.contact_email.trim().toLowerCase() : '';
-  return { say, options, relay, contact_email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null, world: sanitizeWorld(raw?.world) };
+  const emote = (EMOTES as readonly string[]).includes(raw?.emote) ? (raw.emote as Emote) : null;
+  const highlight = (HIGHLIGHTS as readonly string[]).includes(raw?.highlight) ? (raw.highlight as HighlightTarget) : null;
+  return {
+    say,
+    options,
+    relay,
+    contact_email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null,
+    world: sanitizeWorld(raw?.world),
+    emote,
+    cards: sanitizeCards(raw?.cards),
+    highlight,
+  };
 }
 
 function sanitizeWorld(w: any): WorldAction | null {
@@ -225,27 +320,73 @@ function sanitizeWorld(w: any): WorldAction | null {
   return null;
 }
 
-export async function askPepper(entries: Entry[], situation: string): Promise<PepperReply> {
+const MAX_TOOL_ROUNDS = 3;
+
+export async function askPepper(
+  entries: Entry[],
+  situation: string,
+  opts: AskPepperOptions = {},
+): Promise<PepperReply> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), 30000);
+  const messages: any[] = [
+    { role: 'system', content: systemPrompt() },
+    { role: 'system', content: situation },
+    ...historyForModel(entries),
+  ];
+
   try {
-    const res = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Bun.env.OPENAI_API_KEY}` },
-      body: JSON.stringify({
+    for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+      const allowTools = round < MAX_TOOL_ROUNDS;
+      const body: Record<string, unknown> = {
         model: Bun.env.PEPPER_MODEL || 'gpt-5.2',
-        messages: [
-          { role: 'system', content: systemPrompt() },
-          { role: 'system', content: situation },
-          ...historyForModel(entries),
-        ],
+        messages,
         response_format: { type: 'json_schema', json_schema: SCHEMA },
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) throw new Error(`openai ${res.status}: ${(await res.text()).slice(0, 300)}`);
-    const data = await res.json();
-    return sanitizeReply(JSON.parse(data.choices?.[0]?.message?.content || '{}'));
+      };
+      if (allowTools) {
+        body.tools = PEPPER_TOOL_DEFS;
+        body.tool_choice = 'auto';
+      }
+
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${Bun.env.OPENAI_API_KEY}` },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      if (!res.ok) throw new Error(`openai ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      const data = await res.json();
+      const msg = data.choices?.[0]?.message;
+
+      if (allowTools && Array.isArray(msg?.tool_calls) && msg.tool_calls.length > 0) {
+        messages.push({
+          role: 'assistant',
+          content: msg.content ?? null,
+          tool_calls: msg.tool_calls,
+        });
+        for (const call of msg.tool_calls.slice(0, 3)) {
+          const fnName = String(call?.function?.name || '');
+          let args: Record<string, any> = {};
+          try {
+            args = call?.function?.arguments ? JSON.parse(call.function.arguments) : {};
+          } catch { args = {}; }
+          opts.onTrace?.(traceForTool(fnName, args));
+          const output = await runPepperTool(fnName, args, {
+            visitorId: opts.visitorId || '',
+            page: opts.page || '/',
+          });
+          messages.push({
+            role: 'tool',
+            tool_call_id: String(call.id || `call_${round}`),
+            content: output.slice(0, 4000),
+          });
+        }
+        continue;
+      }
+
+      return sanitizeReply(JSON.parse(msg?.content || '{}'));
+    }
+    return sanitizeReply({});
   } finally {
     clearTimeout(timer);
   }

@@ -1,8 +1,8 @@
-/* Pepper: David's dog, his home in the corner, and the chat that grows out of it. */
+/* Pepper: David's dog, his Nano Banana 3 illustrated glass habitat, and agentic chat. */
 
 .pepper {
-  --pp-glass: linear-gradient(180deg, rgba(24, 24, 40, 0.78), rgba(12, 12, 22, 0.9));
-  --pp-surface: rgba(255, 255, 255, 0.04);
+  --pp-glass: linear-gradient(180deg, rgba(22, 22, 38, 0.82), rgba(10, 10, 20, 0.92));
+  --pp-surface: rgba(255, 255, 255, 0.045);
   --pp-line: rgba(255, 255, 255, 0.09);
   --pp-line-2: rgba(255, 255, 255, 0.16);
   --pp-text: var(--color-text-primary, #fafafa);
@@ -10,15 +10,15 @@
   --pp-text-3: var(--color-text-muted, #71717a);
   --pp-accent: var(--color-neon-indigo, #6366f1);
   --pp-accent-hover: var(--color-neon-indigo-hover, #4f46e5);
-  --pp-accent-soft: var(--color-neon-indigo-muted, rgba(99, 102, 241, 0.15));
+  --pp-accent-soft: var(--color-neon-indigo-muted, rgba(99, 102, 241, 0.16));
   --pp-david: #22c3dd;
   --pp-david-soft: rgba(34, 195, 221, 0.13);
   --pp-ok: #4ade80;
   --pp-sans: var(--font-system, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
   --pp-mono: var(--font-monospace, 'JetBrains Mono', Menlo, monospace);
-  --pp-home-w: 312px;
-  --pp-home-h: 128px;
-  --pp-open-w: 384px;
+  --pp-home-w: 332px;
+  --pp-home-h: 142px;
+  --pp-open-w: 396px;
   --pp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   position: fixed;
@@ -36,7 +36,7 @@
 .pepper > * { pointer-events: auto; }
 .pepper *, .pepper *::before, .pepper *::after { box-sizing: border-box; }
 
-/* ---------- Home ---------- */
+/* ---------- Home (Glass Habitat Diorama) ---------- */
 
 .pepper-home {
   position: relative;
@@ -46,38 +46,64 @@
   border-radius: 22px;
   border: 1px solid var(--pp-line-2);
   background:
-    radial-gradient(120% 70% at 50% 118%, rgba(99, 102, 241, 0.28), transparent 62%),
+    radial-gradient(125% 78% at 50% 118%, rgba(99, 102, 241, 0.28), transparent 64%),
     var(--pp-glass);
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(16px) saturate(1.25);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
   overflow: hidden;
+  user-select: none;
   transition: width 0.38s var(--pp-ease), border-color 0.2s, box-shadow 0.2s;
 }
 .pepper-home:hover {
-  border-color: rgba(99, 102, 241, 0.55);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5), 0 0 28px rgba(99, 102, 241, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border-color: rgba(99, 102, 241, 0.58);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.54), 0 0 32px rgba(99, 102, 241, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 .pepper-home:focus-visible { outline: 2px solid var(--pp-accent); outline-offset: 3px; }
-.pepper.is-open .pepper-home { width: var(--pp-open-w); border-color: rgba(99, 102, 241, 0.4); }
+.pepper.is-open .pepper-home { width: var(--pp-open-w); border-color: rgba(99, 102, 241, 0.42); }
+
+/* Time-of-day atmospheric sky wash inside the glass terrarium */
+.ph-sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.7;
+}
+.pepper[data-tod='night'] .ph-sky {
+  background:
+    radial-gradient(1.2px 1.2px at 18% 22%, rgba(226, 232, 240, 0.65), transparent),
+    radial-gradient(1px 1px at 42% 16%, rgba(165, 180, 252, 0.6), transparent),
+    radial-gradient(1.3px 1.3px at 66% 24%, rgba(226, 232, 240, 0.55), transparent),
+    radial-gradient(1px 1px at 84% 18%, rgba(125, 211, 252, 0.5), transparent),
+    linear-gradient(180deg, rgba(15, 23, 52, 0.45), transparent 65%);
+}
+.pepper[data-tod='dawn'] .ph-sky {
+  background: linear-gradient(180deg, rgba(139, 92, 246, 0.14), rgba(244, 114, 182, 0.08) 45%, transparent 72%);
+}
+.pepper[data-tod='day'] .ph-sky {
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.1), rgba(99, 102, 241, 0.06) 50%, transparent 75%);
+}
+.pepper[data-tod='dusk'] .ph-sky {
+  background: linear-gradient(180deg, rgba(99, 102, 241, 0.18), rgba(251, 146, 60, 0.08) 48%, transparent 74%);
+}
 
 .ph-caption {
   position: absolute;
-  top: 12px;
+  top: 11px;
   left: 16px;
   display: flex;
   align-items: baseline;
   gap: 8px;
   white-space: nowrap;
   z-index: 2;
+  max-width: calc(100% - 134px);
 }
 .ph-caption b { font-size: 13px; font-weight: 600; letter-spacing: 0.01em; }
-/* Leave room for the "talk" pill on the right. */
-.ph-caption { max-width: calc(100% - 100px); }
 .ph-status {
   min-width: 0;
   overflow: hidden;
@@ -88,12 +114,51 @@
 }
 .ph-status::before { content: '·'; margin-right: 8px; color: var(--pp-text-3); }
 .pepper[data-mode='happy'] .ph-status,
+.pepper[data-mode='work'] .ph-status,
 .pepper-home:hover .ph-status { color: #a5b4fc; }
 
-.ph-cta {
+.ph-actions {
   position: absolute;
-  top: 10px;
-  right: 12px;
+  top: 9px;
+  right: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  z-index: 3;
+}
+.ph-mini-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 15, 28, 0.6);
+  color: var(--pp-text-2);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.48;
+  transition: opacity 0.2s, transform 0.2s, color 0.15s, border-color 0.15s, background 0.15s;
+}
+.ph-mini-btn:hover,
+.ph-mini-btn:focus-visible {
+  color: #fff;
+  border-color: rgba(99, 102, 241, 0.65);
+  background: var(--pp-accent-soft);
+  outline: none;
+}
+.ph-mini-btn.is-active {
+  color: #fde68a;
+  border-color: rgba(250, 204, 21, 0.45);
+  background: rgba(250, 204, 21, 0.12);
+  opacity: 1;
+  transform: none;
+}
+.pepper-home:hover .ph-mini-btn,
+.pepper-home:focus-within .ph-mini-btn,
+.pepper.is-open .ph-mini-btn { opacity: 1; transform: none; }
+
+.ph-cta {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -107,41 +172,47 @@
   opacity: 0;
   transform: translateY(-2px);
   transition: opacity 0.2s, transform 0.2s;
-  z-index: 2;
 }
 .ph-cta svg { width: 12px; height: 12px; }
-/* No hover on touch screens: the cue is always there. */
-@media (hover: none) { .ph-cta { opacity: 1; transform: none; } }
-
-.ph-need {
-  position: absolute;
-  top: 31px;
-  left: 16px;
-  font: 10.5px var(--pp-mono);
-  color: var(--pp-text-3);
-  padding: 1px 0;
-  border-bottom: 1px dashed rgba(165, 180, 252, 0.35);
-  z-index: 2;
-  white-space: nowrap;
-  transition: color 0.2s, border-color 0.2s;
+@media (hover: none) {
+  .ph-cta, .ph-mini-btn { opacity: 1; transform: none; }
 }
-.ph-need:hover { color: #a5b4fc; border-bottom-color: #a5b4fc; }
-.ph-need[hidden], .pepper.is-open .ph-need { display: none; }
 .pepper-home:hover .ph-cta,
 .pepper-home:focus-visible .ph-cta { opacity: 1; transform: none; }
 .pepper.is-open .ph-cta { display: none; }
 
+.ph-need {
+  position: absolute;
+  top: 30px;
+  left: 16px;
+  font: 10.5px var(--pp-mono);
+  line-height: 1.2;
+  color: var(--pp-text-3);
+  padding: 1px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border-bottom: 1px dashed rgba(165, 180, 252, 0.35);
+  z-index: 2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+.ph-need:hover, .ph-need:focus-visible { color: #a5b4fc; border-bottom-color: #a5b4fc; outline: none; }
+.ph-need[hidden], .pepper.is-open .ph-need { display: none; }
+
 .ph-dot {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: 13px;
+  right: 13px;
   width: 9px;
   height: 9px;
   border-radius: 50%;
   background: var(--pp-david);
   box-shadow: 0 0 0 0 rgba(34, 195, 221, 0.6);
   animation: pp-ping 2s infinite;
-  z-index: 3;
+  z-index: 4;
 }
 .ph-dot[hidden] { display: none; }
 .pepper-home:hover .ph-dot { opacity: 0; }
@@ -150,49 +221,29 @@
   75%, 100% { box-shadow: 0 0 0 9px rgba(34, 195, 221, 0); }
 }
 
-/* The little world he walks in */
-.ph-stage {
-  position: absolute;
-  left: 12px;
-  right: 14px;
-  bottom: 9px;
-  height: 78px;
-}
-.ph-house {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-}
-.ph-sparks { position: absolute; left: 0; bottom: 40px; width: 90px; height: 30px; pointer-events: none; }
-.ph-sparks i {
-  position: absolute;
-  bottom: 0;
-  font: 600 9px var(--pp-mono);
-  font-style: normal;
-  color: #fde68a;
-  animation: pp-spark 0.9s ease-out forwards;
-}
-@keyframes pp-spark {
-  from { opacity: 1; transform: translateY(0) scale(0.9); }
-  to { opacity: 0; transform: translateY(-18px) scale(1.1); }
-}
-
-/* A tiny screen on the wall: David's agents at work (public repos only) */
+/* Clickable miniature screen on the habitat wall: David's agents at work */
 .ph-fleet {
   position: absolute;
-  top: 38px;
-  right: 16px;
-  width: 38px;
-  height: 20px;
-  border-radius: 4px;
-  border: 1px solid rgba(165, 180, 252, 0.28);
-  background: linear-gradient(180deg, #0b0b16, #11111f);
-  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.8);
+  top: 40px;
+  right: 14px;
+  width: 40px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid rgba(165, 180, 252, 0.3);
+  background: linear-gradient(180deg, #0b0b16, #121224);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.85), 0 2px 8px rgba(0, 0, 0, 0.35);
   display: grid;
   place-items: center;
-  z-index: 1;
+  z-index: 2;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.ph-fleet:hover, .ph-fleet:focus-visible {
+  border-color: rgba(129, 140, 248, 0.75);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.85), 0 0 12px rgba(99, 102, 241, 0.35);
+  transform: scale(1.06);
+  outline: none;
 }
 .ph-fleet::after {
   content: '';
@@ -210,8 +261,6 @@
   border-radius: 1px;
   background: #4ade80;
   box-shadow: 0 0 5px rgba(74, 222, 128, 0.8);
-  /* A two-level blink on the 1/12 s ambient clock: changes at 0.75 s and
-     1.5 s, and pepper.js rounds each LED's delay to a multiple of 1/12 s. */
   animation: pp-led 1.5s steps(1, jump-end) infinite;
 }
 .ph-leds i.priv { background: #64748b; box-shadow: none; }
@@ -222,62 +271,105 @@
   background: rgba(165, 180, 252, 0.25);
 }
 @keyframes pp-led { 0% { opacity: 1; } 50% { opacity: 0.35; } 100% { opacity: 1; } }
-.pepper-home:hover .ph-fleet { border-color: rgba(165, 180, 252, 0.5); }
 .ph-fleet[hidden] { display: none; }
+
+/* The little diorama world Pepper lives in */
+.ph-stage {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 8px;
+  height: 86px;
+  z-index: 1;
+}
+.ph-house {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+.ph-sparks { position: absolute; left: 0; bottom: 46px; width: 100px; height: 32px; pointer-events: none; }
+.ph-sparks i,
+.ph-burst {
+  position: absolute;
+  bottom: 0;
+  font: 600 10px var(--pp-mono);
+  font-style: normal;
+  color: #fde68a;
+  text-shadow: 0 0 8px rgba(250, 204, 21, 0.55);
+  pointer-events: none;
+  animation: pp-spark 0.9s ease-out forwards;
+}
+.ph-burst {
+  bottom: 58px;
+  font-size: 12px;
+  color: #f472b6;
+  text-shadow: 0 0 10px rgba(244, 114, 182, 0.65);
+}
+@keyframes pp-spark {
+  from { opacity: 1; transform: translateY(0) scale(0.85); }
+  to { opacity: 0; transform: translateY(-20px) scale(1.15); }
+}
+
+.ph-treat {
+  position: absolute;
+  bottom: 6px;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  background: url('/assets/images/pepper_accessories_v3.webp?v=1') no-repeat;
+  background-size: 132px 22px;
+  background-position: -88px 0;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.55));
+  animation: pp-toss 0.36s cubic-bezier(0.2, 0.9, 0.35, 1) forwards;
+  pointer-events: none;
+}
+@keyframes pp-toss {
+  0% { opacity: 0; transform: translate(-28px, -48px) rotate(-140deg) scale(0.75); }
+  75% { opacity: 1; transform: translate(0, 0) rotate(12deg) scale(1.05); }
+  100% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
+}
+
 .ph-floor {
   position: absolute;
-  left: -14px;
-  right: -14px;
+  left: -12px;
+  right: -12px;
   bottom: 2px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(165, 180, 252, 0.28) 30%, rgba(165, 180, 252, 0.28) 70%, transparent);
+  background: linear-gradient(90deg, transparent, rgba(165, 180, 252, 0.32) 25%, rgba(165, 180, 252, 0.32) 75%, transparent);
 }
 .ph-shadow {
   position: absolute;
   left: 0;
   bottom: -1px;
-  width: 46px;
-  height: 8px;
-  margin-left: -23px;
+  width: 56px;
+  height: 9px;
+  margin-left: -28px;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent);
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.62), transparent);
   transition: opacity 0.3s;
 }
 .ph-pet {
   position: absolute;
   left: 0;
-  bottom: 2px;
+  bottom: 1px;
   will-change: transform;
 }
 .ph-sprite {
   display: block;
-  background-repeat: no-repeat;
-  filter: drop-shadow(0 0 7px rgba(99, 102, 241, 0.35));
+  filter: drop-shadow(0 2px 8px rgba(99, 102, 241, 0.32));
 }
-.ph-carry {
-  position: absolute;
-  width: 17px;
-  height: 12px;
-  bottom: 20px;
-  left: 46px;
-  opacity: 0;
-  transform: rotate(-8deg);
-  transition: opacity 0.15s;
-}
-.ph-pet.left .ph-carry { left: -1px; transform: rotate(8deg); }
-.ph-pet.carrying .ph-carry { opacity: 1; }
-.ph-carry svg { display: block; width: 100%; height: 100%; }
 
 .ph-z {
   position: absolute;
-  left: 38px;
-  bottom: 30px;
+  left: 54px;
+  bottom: 34px;
   display: none;
   font: 600 10px var(--pp-mono);
   color: #a5b4fc;
 }
-.ph-pet.left .ph-z { left: 8px; }
-.pepper[data-mode='lie'] .ph-z { display: block; }
+.ph-pet.left .ph-z { left: 10px; }
+.pepper[data-mode='nap'] .ph-z { display: block; }
 .ph-z i {
   position: absolute;
   font-style: normal;
@@ -286,9 +378,6 @@
 }
 .ph-z i:nth-child(2) { animation-delay: 1s; }
 .ph-z i:nth-child(3) { animation-delay: 2s; }
-/* steps() applies per keyframe segment, so each segment gets its own count
-   to change 12 times a second (0.75 s -> 9, 2.25 s -> 27). One steps() for
-   the whole animation drew 50 frames/s here, and the original ease-in 120. */
 @keyframes pp-z {
   0% { opacity: 0; transform: translate(0, 0) scale(0.7); animation-timing-function: steps(9, jump-none); }
   25% { opacity: 0.9; transform: translate(2.5px, -6.5px) scale(0.81); animation-timing-function: steps(27, jump-none); }
@@ -300,14 +389,14 @@
 .pepper-bubble {
   --tail: 50%;
   position: relative;
-  max-width: min(280px, calc(100vw - 32px));
+  max-width: min(296px, calc(100vw - 32px));
   padding: 10px 13px;
   border-radius: 14px;
   border: 1px solid var(--pp-line-2);
-  background: rgba(20, 20, 34, 0.92);
+  background: rgba(18, 18, 34, 0.93);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.48);
   font-size: 13px;
   line-height: 1.45;
   cursor: pointer;
@@ -325,7 +414,7 @@
   width: 10px;
   height: 10px;
   margin-left: -5px;
-  background: rgba(20, 20, 34, 0.92);
+  background: rgba(18, 18, 34, 0.93);
   border-right: 1px solid var(--pp-line-2);
   border-bottom: 1px solid var(--pp-line-2);
   transform: rotate(45deg);
@@ -338,8 +427,8 @@
 .pepper-panel {
   width: var(--pp-open-w);
   max-width: calc(100vw - 40px);
-  height: min(540px, calc(100vh - var(--pp-home-h) - 70px));
-  height: min(540px, calc(100dvh - var(--pp-home-h) - 70px));
+  height: min(552px, calc(100vh - var(--pp-home-h) - 70px));
+  height: min(552px, calc(100dvh - var(--pp-home-h) - 70px));
   display: flex;
   flex-direction: column;
   border-radius: 22px;
@@ -347,7 +436,7 @@
   background: var(--pp-glass);
   backdrop-filter: blur(18px) saturate(1.2);
   -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transform-origin: bottom right;
   animation: pp-open 0.32s var(--pp-ease);
 }
@@ -360,17 +449,40 @@
 .pc-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 12px 12px 18px;
+  gap: 8px;
+  padding: 13px 12px 11px 16px;
   border-bottom: 1px solid var(--pp-line);
 }
 .pc-who { display: grid; gap: 2px; min-width: 0; }
 .pc-who b { font-size: 14px; font-weight: 600; }
-.pc-who small { color: var(--pp-text-3); font-size: 12px; }
-.pc-close {
+.pc-who small { color: var(--pp-text-3); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.pc-gear-pill {
   margin-left: auto;
-  width: 32px;
-  height: 32px;
+  font: 10.5px var(--pp-mono);
+  color: var(--pp-text-2);
+  background: var(--pp-surface);
+  border: 1px solid var(--pp-line);
+  border-radius: 999px;
+  padding: 4px 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.pc-gear-pill:hover, .pc-gear-pill:focus-visible {
+  color: var(--pp-text);
+  border-color: rgba(99, 102, 241, 0.5);
+  outline: none;
+}
+.pc-gear-pill.is-active {
+  color: #fde68a;
+  border-color: rgba(250, 204, 21, 0.45);
+  background: rgba(250, 204, 21, 0.1);
+}
+
+.pc-close {
+  width: 30px;
+  height: 30px;
   border-radius: 10px;
   border: 0;
   background: transparent;
@@ -378,6 +490,7 @@
   cursor: pointer;
   display: grid;
   place-items: center;
+  flex: none;
 }
 .pc-close:hover { color: var(--pp-text); background: var(--pp-surface); }
 .pc-close:focus-visible { outline: 2px solid var(--pp-accent); }
@@ -386,7 +499,7 @@
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px;
+  padding: 15px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -423,6 +536,68 @@
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
+
+/* Live agentic tool-use trace pill */
+.pc-trace {
+  align-self: flex-start;
+  display: grid;
+  gap: 3px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  border: 1px solid rgba(99, 102, 241, 0.26);
+  background: rgba(99, 102, 241, 0.08);
+  font: 11px var(--pp-mono);
+  color: #c7d2fe;
+  animation: pp-pop 0.2s ease-out;
+}
+.pc-trace.is-done {
+  opacity: 0.65;
+  border-color: var(--pp-line);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--pp-text-3);
+}
+.pc-trace-step { display: flex; align-items: baseline; gap: 6px; }
+.pc-trace-arrow { color: var(--pp-accent); }
+
+/* Rich clickable link cards returned by Pepper */
+.pc-cards {
+  align-self: stretch;
+  display: grid;
+  gap: 7px;
+  animation: pp-pop 0.22s ease-out;
+}
+.pc-link-card {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  background: linear-gradient(180deg, rgba(99, 102, 241, 0.1), rgba(15, 15, 28, 0.55));
+  text-decoration: none;
+  color: var(--pp-text);
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+.pc-link-card:hover, .pc-link-card:focus-visible {
+  border-color: rgba(129, 140, 248, 0.72);
+  background: linear-gradient(180deg, rgba(99, 102, 241, 0.18), rgba(15, 15, 28, 0.7));
+  transform: translateY(-1px);
+  outline: none;
+}
+.pc-lc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #a5b4fc;
+}
+.pc-lc-top svg { width: 12px; height: 12px; opacity: 0.8; }
+.pc-lc-kind {
+  font: 500 9.5px var(--pp-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #a5b4fc;
+}
+.pc-lc-title { font-size: 13px; font-weight: 600; line-height: 1.3; }
+.pc-lc-sub { font-size: 12px; color: var(--pp-text-2); line-height: 1.4; }
 
 .pc-typing {
   align-self: flex-start;
@@ -599,31 +774,37 @@
 }
 .pc-swatch:hover, .pc-swatch:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 
+/* Gentle spotlight pulse when Pepper points at a homepage card/section */
+.pepper-spotlight {
+  animation: pp-spotlight 2.2s ease-out;
+}
+@keyframes pp-spotlight {
+  0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.75); }
+  25% { box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.55), 0 0 36px rgba(99, 102, 241, 0.35); }
+  100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+}
+
 /* ---------- Phones ---------- */
 
 @media (max-width: 520px) {
   .pepper {
-    --pp-home-w: 236px;
-    --pp-home-h: 112px;
+    --pp-home-w: 256px;
+    --pp-home-h: 122px;
     --pp-open-w: calc(100vw - 24px);
     right: 12px;
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
     gap: 8px;
   }
   .pepper-panel { max-width: none; height: min(600px, calc(100dvh - var(--pp-home-h) - 44px)); }
-  .ph-caption { top: 10px; left: 14px; }
+  .ph-caption { top: 10px; left: 14px; max-width: calc(100% - 110px); }
   .ph-need { top: 28px; left: 14px; }
-  .ph-stage { height: 72px; bottom: 7px; }
-  .ph-fleet { top: 34px; right: 12px; }
-  .ph-carry { left: 38px; bottom: 17px; }
+  .ph-stage { height: 74px; bottom: 6px; }
+  .ph-fleet { top: 36px; right: 12px; }
+  .pc-gear-pill { display: none; }
   .pc-row input, .pc-composer input { font-size: 16px; } /* no iOS zoom on focus */
 }
 
-/* Looping effects change on the same 1/12 s clock as the ambient layers (see
-   the ambient budget in win98-theme.css), so they share frames instead of
-   adding their own; every frame redraws the whole screen's backdrop blurs.
-   They stop where they are once nobody is touching the page (calm) or it is
-   hidden (still): html[data-energy], assets/js/energy.js. */
+/* Energy budget: pause looping effects when page is calm/still (energy.js) */
 html[data-energy="calm"] .pepper *,
 html[data-energy="calm"] .pepper *::before,
 html[data-energy="calm"] .pepper *::after,

@@ -45,6 +45,9 @@ beforeAll(() => {
       const next = isDay
         ? (dayReplies.shift() ?? { mood: '', walk: [], sit: [], idle: [], lie: [], alert: [] })
         : (modelReplies.shift() ?? { say: 'woof', options: [], relay: null, contact_email: null });
+      if (!isDay && next && next.__rawMessage) {
+        return new Response(JSON.stringify({ choices: [{ message: next.__rawMessage }] }));
+      }
       return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(next) } }] }));
     }
     if (u.includes('api.telegram.org')) {
@@ -607,5 +610,88 @@ describe('fleet window (public repos only)', () => {
     delete process.env.PEPPER_LONGHOUSE_TOKEN;
     expect(await fleet.getFleet()).toEqual(fleet.EMPTY_FLEET);
     fleet.resetFleet();
+  });
+});
+
+describe('agentic tools, streaming traces, cards, and emotes', () => {
+  test('sanitizeReply validates emote, highlight, and link cards safely', () => {
+    const r = sanitizeReply({
+      say: 'found it *ears perk*',
+      options: [],
+      relay: null,
+      contact_email: null,
+      emote: 'excited',
+      highlight: 'longhouse',
+      cards: [
+        { title: 'Good Post', subtitle: 'Summary', url: 'https://drose.io/blog/test', kind: 'post' },
+        { title: 'Bad XSS', subtitle: 'Nope', url: 'javascript:alert(1)', kind: 'post' },
+        { title: 'Relative', subtitle: 'Safe', url: '/digests/hn', kind: 'digest' },
+        { title: 'Third Ignored', subtitle: 'Over cap', url: '/blog', kind: 'post' },
+      ],
+    });
+    expect(r.emote).toBe('excited');
+    expect(r.highlight).toBe('longhouse');
+    expect(r.cards).toEqual([
+      { title: 'Good Post', subtitle: 'Summary', url: 'https://drose.io/blog/test', kind: 'post' },
+      { title: 'Relative', subtitle: 'Safe', url: '/digests/hn', kind: 'digest' },
+    ]);
+    const bad = sanitizeReply({ say: 'x', emote: 'teleport', highlight: 'secret' });
+    expect(bad.emote).toBeNull();
+    expect(bad.highlight).toBeNull();
+    expect(bad.cards).toEqual([]);
+  });
+
+  test('site search and blog reader return published content only', async () => {
+    const tools = await import('../server/pepper/tools');
+    const searchOut = tools.searchSite('fine tuning');
+    expect(searchOut).toContain('fine-tuning-llms-practical-tips');
+    const postOut = tools.readBlogPost('fine-tuning-llms-practical-tips');
+    expect(postOut).toContain('https://drose.io/blog/fine-tuning-llms-practical-tips');
+    expect(postOut).toContain('Excerpt:');
+    const missing = tools.readBlogPost('nonexistent-secret-draft');
+    expect(missing).toContain('No published blog post found');
+  });
+
+  test('chat/stream executes a tool-calling loop and streams live traces + final reply', async () => {
+    modelReplies.push({
+      __rawMessage: {
+        content: null,
+        tool_calls: [{
+          id: 'call_read_1',
+          type: 'function',
+          function: {
+            name: 'read_blog_post',
+            arguments: JSON.stringify({ slug: 'fine-tuning-llms-practical-tips', focus: 'LoRA' }),
+          },
+        }],
+      },
+    });
+    modelReplies.push({
+      say: 'found the fine-tuning post! *ears perk*',
+      options: ['tell me more'],
+      relay: null,
+      contact_email: null,
+      world: null,
+      emote: 'proud',
+      highlight: 'writing',
+      cards: [{ title: 'Fine-Tuning LLMs', subtitle: 'Practical tips', url: 'https://drose.io/blog/fine-tuning-llms-practical-tips', kind: 'post' }],
+    });
+
+    const res = await post('/chat/stream', {
+      visitorId: 'agentic-stream-001',
+      text: 'what did david write about fine tuning?',
+      page: '/',
+      section: 'Current work',
+    });
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).toContain('event: trace');
+    expect(body).toContain('reading fine-tuning-llms-practical-tips');
+    expect(body).toContain('event: done');
+    expect(body).toContain('"emote":"proud"');
+    expect(body).toContain('"highlight":"writing"');
+    // Second model call received the tool result
+    expect(modelBodies).toHaveLength(2);
+    expect(modelBodies[1].messages.some((m: any) => m.role === 'tool' && String(m.content).includes('fine-tuning-llms-practical-tips'))).toBe(true);
   });
 });
