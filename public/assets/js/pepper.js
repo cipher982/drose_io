@@ -781,19 +781,6 @@
     dotEl.hidden = true;
     home.appendChild(dotEl);
 
-    // Clickable miniature agent-fleet screen on the habitat wall
-    fleetEl = el('button', 'ph-fleet');
-    fleetEl.type = 'button';
-    fleetEl.hidden = true;
-    fleetEl.appendChild(el('span', 'ph-leds'));
-    fleetEl.addEventListener('click', function (e) {
-      e.stopPropagation();
-      open().then(function () {
-        if (!chat.sending) send("what is david's agent fleet working on right now?", 'option');
-      });
-    });
-    home.appendChild(fleetEl);
-
     stage = el('span', 'ph-stage');
     stage.setAttribute('aria-hidden', 'true');
     stage.appendChild(el('span', 'ph-floor'));
@@ -866,7 +853,7 @@
   };
   const HOUSE_DOOR_X = 56;
 
-  let houseCanvas, houseCtx, sparksEl, fleetEl, worldState = null, seenBuild = null;
+  let houseCanvas, houseCtx, sparksEl, worldState = null, seenBuild = null;
 
   function shade(hex, f) {
     const n = parseInt(hex.slice(1), 16);
@@ -1293,39 +1280,9 @@
       .catch(function () { /* the house can wait */ });
   }
 
-  function renderFleet(f) {
-    if (!fleetEl) return;
-    fleetEl.hidden = !f || !f.updatedAt;
-    const lights = fleetEl.querySelector('.ph-leds');
-    lights.textContent = '';
-    const working = f && f.sessions ? f.sessions.filter(function (s) { return s.state === 'working'; }) : [];
-    const priv = f && f.otherWorking ? f.otherWorking : 0;
-    const total = Math.min(working.length + priv, 6);
-    for (let i = 0; i < total; i++) {
-      const led = el('i', i < working.length ? null : 'priv');
-      led.style.animationDelay = Math.round(((i * 0.37) % 1.5) * 12) / 12 + 's';
-      lights.appendChild(led);
-    }
-    fleetEl.classList.toggle('on', total > 0);
-    const repos = working.map(function (s) { return s.repo; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
-    const parts = [];
-    if (working.length) parts.push(working.length + ' on ' + repos.join(', '));
-    if (f && f.waiting) parts.push(f.waiting + ' waiting on him');
-    if (priv) parts.push(priv + ' on other projects');
-    fleetEl.title = parts.length ? "david's agents: " + parts.join(', ') + ' (click to ask pepper)' : "david's agents are quiet (click to ask pepper)";
-    fleetEl.setAttribute('aria-label', fleetEl.title);
-  }
-
   const POLL_MS = 60000;
   let lastPoll = 0;
-  function poll() { lastPoll = Date.now(); fetchWorld(); fetchFleet(); }
-
-  function fetchFleet() {
-    return fetch('/api/pepper/fleet')
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(renderFleet)
-      .catch(function () { renderFleet(null); });
-  }
+  function poll() { lastPoll = Date.now(); fetchWorld(); }
 
   // ---- the project strip in the chat panel ----
 

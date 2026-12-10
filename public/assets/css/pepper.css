@@ -221,58 +221,6 @@
   75%, 100% { box-shadow: 0 0 0 9px rgba(34, 195, 221, 0); }
 }
 
-/* Clickable miniature screen on the habitat wall: David's agents at work */
-.ph-fleet {
-  position: absolute;
-  top: 40px;
-  right: 14px;
-  width: 40px;
-  height: 22px;
-  padding: 0;
-  border-radius: 5px;
-  border: 1px solid rgba(165, 180, 252, 0.3);
-  background: linear-gradient(180deg, #0b0b16, #121224);
-  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.85), 0 2px 8px rgba(0, 0, 0, 0.35);
-  display: grid;
-  place-items: center;
-  z-index: 2;
-  cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
-}
-.ph-fleet:hover, .ph-fleet:focus-visible {
-  border-color: rgba(129, 140, 248, 0.75);
-  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.85), 0 0 12px rgba(99, 102, 241, 0.35);
-  transform: scale(1.06);
-  outline: none;
-}
-.ph-fleet::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -5px;
-  width: 1px;
-  height: 4px;
-  background: rgba(165, 180, 252, 0.28);
-}
-.ph-leds { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; max-width: 30px; }
-.ph-leds i {
-  width: 4px;
-  height: 4px;
-  border-radius: 1px;
-  background: #4ade80;
-  box-shadow: 0 0 5px rgba(74, 222, 128, 0.8);
-  animation: pp-led 1.5s steps(1, jump-end) infinite;
-}
-.ph-leds i.priv { background: #64748b; box-shadow: none; }
-.ph-fleet:not(.on) .ph-leds::before {
-  content: '';
-  width: 14px;
-  height: 1px;
-  background: rgba(165, 180, 252, 0.25);
-}
-@keyframes pp-led { 0% { opacity: 1; } 50% { opacity: 0.35; } 100% { opacity: 1; } }
-.ph-fleet[hidden] { display: none; }
-
 /* The little diorama world Pepper lives in */
 .ph-stage {
   position: absolute;
@@ -799,7 +747,6 @@
   .ph-caption { top: 10px; left: 14px; max-width: calc(100% - 110px); }
   .ph-need { top: 28px; left: 14px; }
   .ph-stage { height: 74px; bottom: 6px; }
-  .ph-fleet { top: 36px; right: 12px; }
   .pc-gear-pill { display: none; }
   .pc-row input, .pc-composer input { font-size: 16px; } /* no iOS zoom on focus */
 }
