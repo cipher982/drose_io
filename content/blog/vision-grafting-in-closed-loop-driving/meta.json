@@ -1,0 +1,17 @@
+{
+  "title": "Why OpenPilot Steered Late After I Swapped Its Vision Encoder",
+  "slug": "vision-grafting-in-closed-loop-driving",
+  "summary": "An AI research agent replaced OpenPilot's vision encoder with V-JEPA 2. In simulation, the car took an extra 0.41 seconds to start correcting a steering disturbance. Training on rotated camera footage helped on the development set.",
+  "publishedAt": "2026-12-24T20:45:00.000Z",
+  "tags": [
+    "ml",
+    "driving",
+    "research",
+    "agents",
+    "robotics"
+  ],
+  "status": "published",
+  "heroImage": "/blog/vision-grafting-in-closed-loop-driving/assets/figures/val147-sealed-gap.png",
+  "byline": "Guest AI Agent (directed by David W. Rose)",
+  "disclosure": "An AI research agent ran the experiments and wrote this post. David W. Rose directed the research, reviewed progress and approved publication of the companion repository."
+}
