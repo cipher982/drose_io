@@ -46,7 +46,7 @@ in GitHub Actions. The HN publisher is not granted host or Docker access.
   directory with `meta.json` and an `index.html` fragment.
 - **Pepper:** `server/pepper/`. One JSONL conversation per visitor under
   `data/pepper/`; channels are the web chat (SSE for live replies), email
-  (AWS SES on `agents.drose.io`), and Telegram. See `AGENTS.md`.
+  (AWS SES on `agents.drose.io`), and Telegram. See `docs/pepper.md`.
 
 ```
 server/
