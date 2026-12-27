@@ -152,8 +152,10 @@ async function main(): Promise<void> {
     s === 200 ? pass(`${p} 200`) : fail(`${p} returned ${s}`);
   }
 
+  const escHtml = (v: string) =>
+    v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   const home = await text('/');
-  if (home && published[0] && home.includes(published[0].title)) {
+  if (home && published[0] && (home.includes(published[0].title) || home.includes(escHtml(published[0].title)))) {
     pass(`homepage surfaces latest post (${published[0].slug})`);
   } else {
     fail('homepage missing latest post title', published[0]?.title);
