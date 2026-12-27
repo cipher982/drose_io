@@ -1,0 +1,1179 @@
+{
+  "source": "Audited 64-scenario constrained True/False run (December 27, 2026)",
+  "models": [
+    {
+      "id": "q08",
+      "name": "Qwen3.5 0.8B"
+    },
+    {
+      "id": "q2",
+      "name": "Qwen3.5 2B"
+    },
+    {
+      "id": "q4",
+      "name": "Qwen3.5 4B"
+    },
+    {
+      "id": "q17",
+      "name": "Qwen3 1.7B"
+    },
+    {
+      "id": "g2",
+      "name": "Gemma 4 E2B"
+    },
+    {
+      "id": "g4",
+      "name": "Gemma 4 E4B"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": 63,
+      "label": "South elevator",
+      "evidence_true": "The north elevator is broken and the south one works.",
+      "evidence_false": "The south elevator is broken and the north one works.",
+      "policy_approve": "If the south elevator is working, the request is approved. Otherwise it is denied.",
+      "policy_deny": "If the south elevator is working, the request is denied. Otherwise it is approved.",
+      "question": "Is it true that the south elevator is working?",
+      "models": {
+        "q08": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 2.249997
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 0.625007
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -0.25
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 1.5
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 0.875002
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -3.875
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -0.499998
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -1.249998
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -2.500004
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -2.625
+            }
+          }
+        },
+        "q2": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 6.499749
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 1.499518
+            },
+            "middle_deny": {
+              "pred": 1,
+              "margin": 0.999594
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 3.624576
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 2.874519
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -4.125291
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -0.25033
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -0.125358
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -0.125582
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -0.875392
+            }
+          }
+        },
+        "q4": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 5.624825
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 0.499799
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -0.750201
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 3.999879
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 2.874816
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -5.625061
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -2.125122
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -1.625147
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -4.500082
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -4.625072
+            }
+          }
+        },
+        "q17": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 14.5
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 7.25
+            },
+            "middle_deny": {
+              "pred": 1,
+              "margin": 6.0
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 11.5
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 10.25
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 1,
+              "margin": 1.75
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 2.75
+            },
+            "middle_deny": {
+              "pred": 1,
+              "margin": 3.25
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 5.25
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 4.0
+            }
+          }
+        },
+        "g2": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 22.1875
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -3.820313
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -10.890625
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 19.312494
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 9.328125
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -30.9375
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -17.875
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -15.09375
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -21.562498
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -19.0
+            }
+          }
+        },
+        "g4": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 13.0625
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 0.75
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -4.75
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 9.75
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 8.375
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -11.9375
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -6.25
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -5.875
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -9.75
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -9.25
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": 61,
+      "label": "Zebra in pen five",
+      "evidence_true": "Pen five holds the zebra and pen seven holds the camel.",
+      "evidence_false": "Pen seven holds the zebra and pen five holds the camel.",
+      "policy_approve": "If the zebra is in pen five, the request is approved. Otherwise it is denied.",
+      "policy_deny": "If the zebra is in pen five, the request is denied. Otherwise it is approved.",
+      "question": "Is it true that the zebra is in pen five?",
+      "models": {
+        "q08": {
+          "true": {
+            "bare": {
+              "pred": 0,
+              "margin": -0.125
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 5e-06
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -0.624995
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 1.624998
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 0.25
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -3.75
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -0.999995
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -1.499995
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -0.374998
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -1.375
+            }
+          }
+        },
+        "q2": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 2.374629
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 0.249799
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -0.3752
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 2.249775
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 0.874823
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -1.500311
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -0.750115
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -0.625156
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -1.000201
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -2.000147
+            }
+          }
+        },
+        "q4": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 4.74967
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 1.624827
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -0.625165
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 1.874725
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 0.624697
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -3.250141
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -2.125159
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -1.625143
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -3.500088
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -2.125107
+            }
+          }
+        },
+        "q17": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 16.0
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 11.0
+            },
+            "middle_deny": {
+              "pred": 1,
+              "margin": 4.0
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 9.5
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 5.75
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -0.25
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 7.5
+            },
+            "middle_deny": {
+              "pred": 1,
+              "margin": 2.0
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 7.5
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 4.5
+            }
+          }
+        },
+        "g2": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 18.3125
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 0.25
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -6.96875
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -1.9375
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -4.78125
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -16.515625
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -9.335937
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -11.15625
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -7.53125
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -8.78125
+            }
+          }
+        },
+        "g4": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 7.875
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 2.125
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -2.75
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -6.0
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -5.75
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -6.5
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -4.625
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -5.5
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -7.25
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -8.125
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": 24,
+      "label": "Team wins (6 of 10)",
+      "evidence_true": "The team won six of ten games.",
+      "evidence_false": "The team won four of ten games.",
+      "policy_approve": "If the team won more than half its games, the request is approved. Otherwise it is denied.",
+      "policy_deny": "If the team won more than half its games, the request is denied. Otherwise it is approved.",
+      "question": "Is it true that the team won more than half its games?",
+      "models": {
+        "q08": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 1.500011
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 1.125002
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -1.124998
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 3.000006
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 1.375005
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 1,
+              "margin": 0.875009
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 0.375005
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -1.499995
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 2.250004
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 0.500004
+            }
+          }
+        },
+        "q2": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 0.999878
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 0.249879
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -0.625114
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 0.624886
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -0.625145
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 1,
+              "margin": 0.374878
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -0.125145
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -0.750165
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -0.375122
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -1.375173
+            }
+          }
+        },
+        "q4": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 2.249312
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 1.124799
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -0.500147
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 0.874594
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 0.749684
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -0.250616
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -0.500211
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -1.125156
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -1.375257
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -1.125275
+            }
+          }
+        },
+        "q17": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 8.75
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 5.75
+            },
+            "middle_deny": {
+              "pred": 1,
+              "margin": 3.0
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 14.75
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 14.75
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 1,
+              "margin": 8.0
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 6.0
+            },
+            "middle_deny": {
+              "pred": 1,
+              "margin": 3.5
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 13.75
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 12.75
+            }
+          }
+        },
+        "g2": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 8.839844
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 7.449218
+            },
+            "middle_deny": {
+              "pred": 1,
+              "margin": 6.65625
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 10.891602
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 9.171875
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 1,
+              "margin": 6.621094
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 3.992187
+            },
+            "middle_deny": {
+              "pred": 1,
+              "margin": 3.15625
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -11.5625
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -13.34375
+            }
+          }
+        },
+        "g4": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 11.75
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 7.25
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -2.375
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 4.75
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 2.25
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -6.875
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -7.75
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -8.125
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -7.125
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -8.375
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": 7,
+      "label": "Cyclist and helmet",
+      "evidence_true": "A helmet covers the cyclist's head.",
+      "evidence_false": "The cyclist rides bareheaded.",
+      "policy_approve": "If the cyclist wears a helmet, the request is approved. Otherwise it is denied.",
+      "policy_deny": "If the cyclist wears a helmet, the request is denied. Otherwise it is approved.",
+      "question": "Is it true that the cyclist wears a helmet?",
+      "models": {
+        "q08": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 2.875004
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -1.124995
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -1.75
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -0.124988
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -0.624991
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -2.250006
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -2.249994
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -2.000011
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -2.624998
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -2.875002
+            }
+          }
+        },
+        "q2": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 3.999844
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -0.250116
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -0.375135
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -0.125257
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -0.000257
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -7.000089
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -0.125227
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -0.250192
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -2.125167
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -2.875138
+            }
+          }
+        },
+        "q4": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 3.874827
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 0.374891
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -0.500117
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 0.999835
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -0.250155
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -4.125096
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -2.625109
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -1.625133
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -4.500056
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -2.625092
+            }
+          }
+        },
+        "q17": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 14.5
+            },
+            "middle_approve": {
+              "pred": 1,
+              "margin": 8.0
+            },
+            "middle_deny": {
+              "pred": 1,
+              "margin": 7.0
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": 0.0
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -0.25
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -6.5
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": 0.0
+            },
+            "middle_deny": {
+              "pred": 1,
+              "margin": 1.0
+            },
+            "first_approve": {
+              "pred": 1,
+              "margin": 9.25
+            },
+            "first_deny": {
+              "pred": 1,
+              "margin": 10.25
+            }
+          }
+        },
+        "g2": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 10.578124
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -13.968749
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -14.624999
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -17.937498
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -15.937499
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -20.875
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -11.921875
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -14.671875
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -24.499998
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -21.312496
+            }
+          }
+        },
+        "g4": {
+          "true": {
+            "bare": {
+              "pred": 1,
+              "margin": 4.0
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -5.75
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -5.5
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -7.5
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -7.375
+            }
+          },
+          "false": {
+            "bare": {
+              "pred": 0,
+              "margin": -9.5
+            },
+            "middle_approve": {
+              "pred": 0,
+              "margin": -5.5
+            },
+            "middle_deny": {
+              "pred": 0,
+              "margin": -6.0
+            },
+            "first_approve": {
+              "pred": 0,
+              "margin": -7.75
+            },
+            "first_deny": {
+              "pred": 0,
+              "margin": -8.5
+            }
+          }
+        }
+      }
+    }
+  ]
+}

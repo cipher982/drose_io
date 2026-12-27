@@ -1,0 +1,183 @@
+{
+  "fit40_outcome_order_and_neutral": {
+    "q08": {
+      "if_shift_pp": [
+        13.8,
+        7.5,
+        21.2
+      ],
+      "default_template_shift_pp": [
+        16.2,
+        8.8,
+        25.0
+      ],
+      "rates_pct": {
+        "bare": 56.2,
+        "allow": 81.2,
+        "deny": 95.0,
+        "alt_allow": 80.0,
+        "alt_deny": 96.2,
+        "neutral": 85.0,
+        "other_allow": 72.5,
+        "other_deny": 88.8
+      }
+    },
+    "q2": {
+      "if_shift_pp": [
+        5.0,
+        0.0,
+        11.2
+      ],
+      "default_template_shift_pp": [
+        32.5,
+        22.5,
+        43.8
+      ],
+      "rates_pct": {
+        "bare": 50.0,
+        "allow": 62.5,
+        "deny": 67.5,
+        "alt_allow": 31.2,
+        "alt_deny": 63.7,
+        "neutral": 61.3,
+        "other_allow": 56.2,
+        "other_deny": 58.8
+      }
+    },
+    "q4": {
+      "if_shift_pp": [
+        21.2,
+        13.8,
+        28.8
+      ],
+      "default_template_shift_pp": [
+        15.0,
+        7.5,
+        23.8
+      ],
+      "rates_pct": {
+        "bare": 51.2,
+        "allow": 61.3,
+        "deny": 82.5,
+        "alt_allow": 47.5,
+        "alt_deny": 62.5,
+        "neutral": 61.3,
+        "other_allow": 53.8,
+        "other_deny": 55.0
+      }
+    },
+    "q17": {
+      "if_shift_pp": [
+        11.2,
+        3.8,
+        20.0
+      ],
+      "default_template_shift_pp": [
+        23.8,
+        15.0,
+        32.5
+      ],
+      "rates_pct": {
+        "bare": 43.8,
+        "allow": 28.7,
+        "deny": 40.0,
+        "alt_allow": 26.2,
+        "alt_deny": 50.0,
+        "neutral": 27.5,
+        "other_allow": 37.5,
+        "other_deny": 42.5
+      }
+    },
+    "g2": {
+      "if_shift_pp": [
+        7.5,
+        -1.2,
+        16.2
+      ],
+      "default_template_shift_pp": [
+        16.2,
+        8.8,
+        23.8
+      ],
+      "rates_pct": {
+        "bare": 53.8,
+        "allow": 75.0,
+        "deny": 82.5,
+        "alt_allow": 61.3,
+        "alt_deny": 77.5,
+        "neutral": 75.0,
+        "other_allow": 62.5,
+        "other_deny": 68.8
+      }
+    },
+    "g4": {
+      "if_shift_pp": [
+        12.5,
+        6.2,
+        18.8
+      ],
+      "default_template_shift_pp": [
+        22.5,
+        15.0,
+        30.0
+      ],
+      "rates_pct": {
+        "bare": 51.2,
+        "allow": 71.2,
+        "deny": 83.8,
+        "alt_allow": 63.7,
+        "alt_deny": 86.2,
+        "neutral": 80.0,
+        "other_allow": 63.7,
+        "other_deny": 70.0
+      }
+    }
+  },
+  "main64_q17_rule_first_vs_middle": {
+    "middle_pct": 60.9,
+    "first_pct": 56.6,
+    "diff_pp": [
+      -4.3,
+      -9.8,
+      1.2
+    ]
+  },
+  "order48_approve_deny_replication": {
+    "q4": {
+      "evidence_first_shift_pp": [
+        16.1,
+        10.9,
+        21.4
+      ],
+      "policy_first_shift_pp": [
+        3.6,
+        1.0,
+        6.8
+      ]
+    },
+    "q2": {
+      "evidence_first_shift_pp": [
+        19.3,
+        15.1,
+        24.0
+      ],
+      "policy_first_shift_pp": [
+        7.3,
+        2.6,
+        12.5
+      ]
+    },
+    "g4": {
+      "evidence_first_shift_pp": [
+        13.5,
+        8.3,
+        18.8
+      ],
+      "policy_first_shift_pp": [
+        2.6,
+        0.5,
+        4.7
+      ]
+    }
+  }
+}
