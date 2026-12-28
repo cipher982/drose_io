@@ -95,6 +95,13 @@ function render(templateName: string, opts: { umami: boolean; latestPosts: boole
  * Rendered once at boot. Content changes require a restart, which is exactly
  * what a deploy does.
  */
+let researchCache: string | null = null;
+
+export function researchPage(): string {
+  researchCache ??= render('research.html', { umami: true, latestPosts: false });
+  return researchCache;
+}
+
 let homeCache: string | null = null;
 
 export function homePage(): string {

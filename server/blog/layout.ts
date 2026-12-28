@@ -112,7 +112,7 @@ ${buildUmamiScript()}
 ${opts.extraHead || ''}
 </head>
 <body>
-<nav class="blog-nav"><a href="/">← drose.io</a></nav>
+<nav class="blog-nav"><a href="/">← drose.io</a> · <a href="/research">Research</a></nav>
 ${opts.body}
 </body>
 </html>`;

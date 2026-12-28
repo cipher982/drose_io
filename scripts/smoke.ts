@@ -167,6 +167,14 @@ async function main(): Promise<void> {
   if (home && /assets\/css\/styles\.css\?v=[a-f0-9]{8}/.test(home)) pass('homepage assets are content-versioned');
   else if (home) fail('homepage assets missing ?v= hashes');
 
+  const research = await text('/research');
+  if (home?.includes('href="/research"') && research?.includes('<link rel="canonical" href="https://drose.io/research">')
+      && research.includes('href="https://github.com/cipher982/vision-graft-bench"')
+      && research.includes('href="https://github.com/cipher982/adaptive-compute-bench"')
+      && research.includes('analytics.drose.io/script.js')) {
+    pass('homepage links to the rendered research directory');
+  } else fail('missing research directory, project links or analytics');
+
   section('published set');
   const blogHtml = (await text('/blog')) ?? '';
   const linked = new Set(Array.from(blogHtml.matchAll(/href="\/blog\/([a-z0-9-]+)"/g), m => m[1]!));

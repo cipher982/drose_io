@@ -15,6 +15,11 @@
         </image:image>
     </url>
 
+    <url>
+        <loc>https://drose.io/research</loc>
+        <lastmod>2026-12-28</lastmod>
+    </url>
+
     <!-- Blog index -->
     <url>
         <loc>https://drose.io/blog</loc>

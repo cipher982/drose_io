@@ -9,7 +9,7 @@ import { registerWebhook } from './pepper/telegram';
 import { startBuilder } from './pepper/world';
 import { handleAnalyticsSummary, handleAnalyticsInsights, handleAnalyticsDeep } from './api/analytics';
 import { adminAuthRateLimit } from './auth/admin-auth';
-import { homePage } from './render/pages';
+import { homePage, researchPage } from './render/pages';
 import { computeFingerprint, fingerprintFileCount } from './fingerprint';
 import { join, normalize, resolve } from 'path';
 
@@ -55,7 +55,7 @@ app.use('/*', async (c, next) => {
     c.res.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
     return;
   }
-  if (path === '/' || path.startsWith('/blog') || path.startsWith('/digests') || path.endsWith('.html')) {
+  if (path === '/' || path === '/research' || path.startsWith('/blog') || path.startsWith('/digests') || path.endsWith('.html')) {
     c.res.headers.set('Cache-Control', 'public, max-age=300, must-revalidate');
     return;
   }
@@ -80,6 +80,9 @@ const HTML_HEADERS = { 'Content-Type': 'text/html; charset=utf-8' } as const;
 
 app.get('/', (c) => c.body(homePage(), 200, HTML_HEADERS));
 app.get('/index.html', (c) => c.body(homePage(), 200, HTML_HEADERS));
+
+app.get('/research', (c) => c.body(researchPage(), 200, HTML_HEADERS));
+app.get('/research/', (c) => c.redirect('/research', 301));
 
 // Analytics dashboard (admin-gated)
 app.use('/api/admin/*', adminAuthRateLimit);

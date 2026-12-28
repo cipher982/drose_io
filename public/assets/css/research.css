@@ -1,0 +1,113 @@
+/* Keep the site's grid and color wash still behind the reading column. */
+body::before, body::after { animation: none; }
+body::after { opacity: .55; }
+
+nav, main {
+    position: relative;
+    z-index: 1;
+    width: min(840px, 100% - 40px);
+    margin-inline: auto;
+}
+
+nav, .meta {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+nav {
+    padding: 28px 0;
+    font-size: 15px;
+}
+
+nav a:first-child { margin-inline-end: auto; }
+main { padding-bottom: 60px; }
+header { margin: 32px 0 44px; }
+
+h1, h2, p { margin: 0; }
+h1 {
+    font-size: clamp(44px, 7vw, 66px);
+    letter-spacing: -.05em;
+}
+
+p {
+    color: #ccd0dd;
+    font-size: 17px;
+    line-height: 1.6;
+    max-width: 64ch;
+    margin: .6em 0;
+    text-wrap: pretty;
+}
+
+article {
+    display: grid;
+    grid-template-columns: 84px 1fr;
+    gap: 32px;
+    align-items: start;
+    padding: 34px 0;
+    border-top: 1px solid var(--color-glass-border-bright);
+}
+
+article:nth-of-type(1) { --ink: #c4b5fd; }
+article:nth-of-type(2) { --ink: #67e8f9; }
+article:nth-of-type(3) { --ink: #86efca; }
+article:nth-of-type(4) { --ink: #fdb9cc; }
+
+svg {
+    width: 100%;
+    box-sizing: border-box;
+    stroke: var(--ink);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+    border-radius: 20px;
+    padding: 12px;
+}
+
+.meta {
+    font: 600 13px var(--font-code);
+    color: var(--ink);
+    gap: 5px 18px;
+}
+
+time {
+    font-weight: 400;
+    color: var(--color-text-secondary);
+}
+
+h2 {
+    font-size: clamp(23px, 3vw, 28px);
+    letter-spacing: -.025em;
+    line-height: 1.22;
+    margin-top: 10px;
+    text-wrap: balance;
+}
+
+a {
+    color: var(--ink, #c7d2fe);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+h2 a { color: inherit; }
+a:hover, a:focus-visible { text-decoration: underline; text-underline-offset: .2em; }
+article > div > a {
+    display: inline-block;
+    margin-block: .25rem;
+    font-size: 15px;
+}
+
+article > div > a + a { margin-left: 1.25rem; }
+
+@media (max-width: 620px) {
+    header { margin: 12px 0 28px; }
+    article { display: block; padding: 24px 0; }
+    svg { display: none; }
+    p { font-size: 16px; }
+    article > div > a { font-size: 14px; }
+    article > div > a + a { margin-left: .75rem; }
+}

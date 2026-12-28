@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI research · David W. Rose</title>
+    <meta name="description" content="Experiments on language model behavior, driving policies and image forensics. Read the findings, inspect the code and reproduce the results.">
+    <link rel="canonical" href="https://drose.io/research">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://drose.io/research">
+    <meta property="og:title" content="AI research · David W. Rose">
+    <meta property="og:description" content="How do language models separate rules from facts? What changes when a driving model gets a new vision encoder? Experiments, code and results.">
+    <meta property="og:image" content="https://drose.io/assets/images/david-og.jpg">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/assets/css/tokens.css">
+    <link rel="stylesheet" href="/assets/css/win98-theme.css">
+    <link rel="stylesheet" href="/assets/css/research.css">
+    <!-- UMAMI_START --><!-- UMAMI_END -->
+</head>
+<body>
+    <nav aria-label="Site">
+        <a href="/">← David W. Rose</a>
+        <a href="/blog">Blog</a>
+    </nav>
+    <main>
+        <header>
+            <h1>AI research</h1>
+            <p>Experiments directed by David W. Rose and carried out with AI agents.</p>
+        </header>
+
+        <article id="policy-interference">
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+                <path d="M9 22h9c19 0 24 36 43 36h8M9 58h9c19 0 24-36 43-36h8"/>
+                <path d="m61 14 8 8-8 8m0 20 8 8-8 8"/>
+            </svg>
+            <div>
+                <div class="meta"><a href="#policy-interference" aria-label="Link to Language models">Language models</a> <time datetime="2026-12-27">Dec 27, 2026</time></div>
+                <h2><a href="/blog/when-a-policy-gets-in-the-way">Can a policy change a factual answer?</a></h2>
+                <p>The prompt says the south elevator works. Swapping “approved” and “denied” in a nearby rule flipped Qwen3.5 4B’s answer to “Is it true that the south elevator is working?”</p>
+                <a href="/blog/when-a-policy-gets-in-the-way">Try the prompt →</a>
+            </div>
+        </article>
+
+        <article id="vision-graft-bench">
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+                <path d="M7 40Q40 0 73 40Q40 80 7 40Z"/>
+                <circle cx="40" cy="40" r="13"/>
+                <path d="M27 40h26M40 40v13M14 19v-7h7m38 0h7v7M14 61v7h7m38 0h7v-7"/>
+            </svg>
+            <div>
+                <div class="meta"><a href="#vision-graft-bench" aria-label="Link to Vision Graft Bench">Vision Graft Bench</a> <time datetime="2026-12-24">Dec 24, 2026</time></div>
+                <h2><a href="/blog/vision-grafting-in-closed-loop-driving">Why did OpenPilot start steering late?</a></h2>
+                <p>Replacing OpenPilot’s vision encoder with V-JEPA 2 left the car able to follow a lane in simulation. After a sideways push, the car took an extra 0.41 seconds on average to start steering back.</p>
+                <a href="/blog/vision-grafting-in-closed-loop-driving">Read the experiment →</a>
+                <a href="https://github.com/cipher982/vision-graft-bench">Code and results ↗</a>
+            </div>
+        </article>
+
+        <article id="adaptive-compute-bench">
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+                <path d="M28 66C28 41 62 41 62 14M28 66C28 41 14 41 14 14" stroke-dasharray="3 6"/>
+                <path d="M28 66C28 41 42 41 42 14m-8 8 8-8 8 8"/>
+                <circle cx="28" cy="66" r="5"/>
+            </svg>
+            <div>
+                <div class="meta"><a href="#adaptive-compute-bench" aria-label="Link to Adaptive Compute Bench">Adaptive Compute Bench</a> <time datetime="2026-12-24">Dec 24, 2026</time></div>
+                <h2><a href="https://github.com/cipher982/adaptive-compute-bench">When does one step beat ten?</a></h2>
+                <p>One solver step put Alpamayo2-Edge closer to the driver’s actual path than ten steps on 14 of 15 nuPlan recordings. Scoring the spread of predictions as well as their accuracy gave ten steps the edge on 13 recordings.</p>
+                <a href="https://github.com/cipher982/adaptive-compute-bench">Code and results ↗</a>
+                <a href="https://github.com/cipher982/adaptive-compute-bench/blob/main/docs/REPORT.md">Full report ↗</a>
+            </div>
+        </article>
+
+        <article id="papermill-forensics">
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+                <path d="M30 66H13V12h34l11 11v9M47 12v12h11M23 26h13M23 36h9M23 46h5"/>
+                <circle cx="48" cy="49" r="13"/>
+                <path d="m58 59 11 11"/>
+            </svg>
+            <div>
+                <div class="meta"><a href="#papermill-forensics" aria-label="Link to Image forensics">Image forensics</a> <time datetime="2026-12-04">Dec 4, 2026</time></div>
+                <h2><a href="https://github.com/cipher982/papermill-forensics-postmortem">Can image fingerprints expose a paper mill?</a></h2>
+                <p>A search for shared Photoshop metadata missed all 275 positive controls. A seemingly promising link between papers could have come from downloading publicly available figures.</p>
+                <a href="https://github.com/cipher982/papermill-forensics-postmortem">Read the postmortem ↗</a>
+            </div>
+        </article>
+    </main>
+</body>
+</html>
