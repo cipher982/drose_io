@@ -169,6 +169,7 @@ async function main(): Promise<void> {
 
   const research = await text('/research');
   if (home?.includes('href="/research"') && research?.includes('<link rel="canonical" href="https://drose.io/research">')
+      && research.includes('href="https://github.com/cipher982/research"')
       && research.includes('href="https://github.com/cipher982/vision-graft-bench"')
       && research.includes('href="https://github.com/cipher982/adaptive-compute-bench"')
       && research.includes('analytics.drose.io/script.js')) {
