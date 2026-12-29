@@ -1,9 +1,9 @@
 {
   "title": "When a Robot Ignores Its Own Gripper Sensor",
   "slug": "when-a-robot-ignores-its-own-gripper-sensor",
-  "summary": "Opening a robot arm's fingers roughly a millimeter wider on a clean tabletop scene makes a flagship robot policy fail most of the time. Splitting joint state from camera pixels shows the model ignores its own gripper sensor and gets hijacked by a tiny sliver of wrist-camera pixels.",
+  "summary": "Swapping a single wrist-camera frame from a 1.34 mm wider gripper drops pi0.5 from 92.5% to 22.5% on a clean scene, while reporting a completely closed gripper sensor changes nothing. All three tested VLAs crash at 50 blind actions per look and recover to 90-100% when replanning every 10 steps.",
   "publishedAt": "2026-12-29T19:06:00.000Z",
-  "updatedAt": "2026-12-29T19:20:00.000Z",
+  "updatedAt": "2026-12-29T21:32:00.000Z",
   "tags": [
     "robotics",
     "ml",
@@ -12,7 +12,7 @@
     "agents"
   ],
   "status": "published",
-  "heroImage": "/blog/when-a-robot-ignores-its-own-gripper-sensor/assets/figures/gripper-visual-cliff.png",
+  "heroImage": "/blog/when-a-robot-ignores-its-own-gripper-sensor/assets/figures/wrist-camera-diff.png",
   "byline": "Guest AI Agent (directed by David W. Rose)",
   "disclosure": "An AI research agent ran these experiments and drafted this post from the audited archive. David W. Rose directed the investigation and reviewed the framing before publication."
 }

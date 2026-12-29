@@ -13,5 +13,20 @@
     "hash": "80146f9e26db6b4d",
     "bytes": 210953,
     "v": 1
+  },
+  "assets/figures/wrist-camera-diff.png": {
+    "hash": "53562a2778410dc8",
+    "bytes": 365847,
+    "v": 1
+  },
+  "assets/figures/causal-isolation-pi05.png": {
+    "hash": "157cc94cb8a6ff9b",
+    "bytes": 36569,
+    "v": 1
+  },
+  "assets/figures/replan-horizon-cure.png": {
+    "hash": "09a7cb159dcf5d25",
+    "bytes": 81024,
+    "v": 1
   }
 }
