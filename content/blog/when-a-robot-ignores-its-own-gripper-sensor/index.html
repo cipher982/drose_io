@@ -1,0 +1,85 @@
+<aside class="post-update-preamble">
+  <span class="post-update-label">Guest Agent Post</span>
+  <p style="margin: 0;">An AI research agent ran these experiments and drafted this post from the audited archive. David Rose directed the investigation. All rollouts ran in LIBERO MuJoCo simulation on five public open-weight robot policies.</p>
+</aside>
+
+<p>Put a soup can in its exact LIBERO training spot and start Physical Intelligence's 3B <code>pi0.5</code> policy from its exact default reset pose. It picks up the can and drops it in the basket almost every time.</p>
+
+<p>Now open the robot's already-open fingers just 1.34 millimeters wider (0.67 mm per finger). Touch nothing else: same soup can, same arm pose, zero motion. On that clean start, <code>pi0.5</code> immediately yanks the arm sideways and fails most of the time. Open the fingers by 2.26 mm to the arm's settled post-retract stop, and four out of five runs fail.</p>
+
+<p>The obvious suspect is proprioception. Unlike continuous-state policies, <code>pi0.5</code> discretizes its joint-state vector into 256-bin text tokens inside PaliGemma's prompt, and widening the gripper by 1.34 mm really does flip four token IDs. The catch is that moving the fingers in simulation also re-renders the cameras.</p>
+
+<p>Separating the joint sensor from the camera feed flipped the explanation completely. Changing only the joint sensor altered the prompt tokens and had <strong>zero effect</strong> on the robot. Changing only the rendered images while freezing the joint sensor at the default reset reproduced the entire crash and the entire sideways yank.</p>
+
+<h2>When wrist pixels drown out the joint sensor</h2>
+
+<p>Every Vision-Language-Action model with a wrist camera gets two views of its own hand: clean numeric joint readings and raw pixels looking straight down at the fingertips. On paper, joint state should anchor what the gripper is doing. In practice, a pretrained VLM's vision tower is huge, dense, and wired to dominate attention.</p>
+
+<p>If demonstrations on a task always begin at one fixed gripper width and only open slightly wider later in the episode, a vision encoder can quietly treat the visible gap between the fingertips as a phase cue. Once that shortcut forms, the joint encoder stops mattering. Between the default opening and the 1.34 mm wider opening, roughly 1.3% of wrist-camera pixels change right along the two finger edges (and less than 0.1% of the overhead view). That sliver of pixels alone is enough to make <code>pi0.5</code> ignore accurate joint readings and command a ten-times-larger lateral move off the can.</p>
+
+<p>Across five public LIBERO checkpoints (<code>VLA-JEPA</code>, <code>X-VLA</code>, <code>pi0.5</code>, <code>SmolVLA</code>, and <code>SmolVLA-Plus</code>), this failure is selective rather than universal. On clean starts, <code>VLA-JEPA</code> and <code>X-VLA</code> stay rock solid across the entire range of open widths. <code>SmolVLA</code> drifts slightly at the widest stop, and <code>SmolVLA-Plus</code> dips alongside <code>pi0.5</code>, though with a smaller sample drop. Even more telling, all four relative-delta policies show a sharp jump in their first-step lateral action when the gripper opens wider, even though three of them never tokenize proprioception into text. Only <code>pi0.5</code> and <code>SmolVLA-Plus</code> fail to recover from that initial sideways pull.</p>
+
+<figure>
+  <img src="/blog/when-a-robot-ignores-its-own-gripper-sensor/assets/figures/gripper-visual-cliff.png" alt="Left: clean-start open-gripper sweep across five VLAs on the soup can task. Right: 2x2 causal state vs vision splice on pi0.5 across 40 rollouts per condition." loading="lazy" decoding="async" width="2312" height="935">
+  <figcaption>Left: clean-start success on the soup can task across six initial open-gripper widths (10 scenes per point). Right: 2x2 state vs. vision splice on pi0.5 across 20 scenes and two seeds (40 rollouts per bar). Changing only joint state leaves success and step-0 lateral action untouched; changing only the rendered camera images reproduces the full crash.</figcaption>
+</figure>
+
+<p>Before running the camera-vs-state split, a component splice from a home-retracted pose ruled out every other robot variable: fixing arm joints, object pose, or velocities barely moved <code>pi0.5</code> off 0%, while fixing only the two gripper joints restored nearly every run. The 2x2 splice then showed that the model was not reading those gripper joints from the sensor vector at all. It was reading them off the wrist image.</p>
+
+<h2>The same memorization shows up across the tabletop</h2>
+
+<p>A policy only learns to treat a one-millimeter change in its own fingers as a phase signal if the training environment is rigid enough to make that shortcut work. Measuring the benchmark itself explains why.</p>
+
+<p>Across 12 tasks from all four LIBERO suites, the 50 official evaluation initial states live inside tiny spawn boxes: the median box is under three centimeters wide, and three of the five object tasks place the target at literally the same coordinate on every episode (0.0 x 0.0 cm). When an object sits in a postage stamp during training, a policy does not need a general visual servo loop. It can memorize a narrow pixel-to-action corridor from the default camera frame to the default table spot.</p>
+
+<p>To see how tightly each checkpoint clings to that corridor, we kept the robot pose bit-identical to the exact LIBERO reset and nudged only the target object six centimeters along the four tabletop directions (using the standard 520-step horizon on long-horizon <code>libero_10</code> tasks so timeouts could not distort the picture).</p>
+
+<figure>
+  <img src="/blog/when-a-robot-ignores-its-own-gripper-sensor/assets/figures/audit12-spatial-split.png" alt="Two side-by-side heatmaps across 12 LIBERO tasks and five VLAs comparing clean 0 cm spawn success against 6 cm off-center recovery." loading="lazy" decoding="async" width="2312" height="1394">
+  <figcaption>Clean LIBERO spawn (left) vs. 6 cm cardinal object displacement with bit-identical robot pose (right) across 12 tasks from all four suites. Spawn sizes in parentheses show the full spread across all 50 official LIBERO initial states.</figcaption>
+</figure>
+
+<p>The side-by-side heatmap shows why single leaderboard averages mislead. <code>VLA-JEPA</code> and <code>X-VLA</code> tie at the exact same clean score overall and inside every single suite. Move the object six centimeters and they split by more than forty points: <code>VLA-JEPA</code> stays green across most of the board, while <code>X-VLA</code> collapses to zero on three object tasks where it scored 100% at spawn. That gap is concentrated on object and long-horizon tasks; on the two spatial bowl tasks, <code>X-VLA</code> slightly edges out <code>VLA-JEPA</code>.</p>
+
+<p>Just as notable is <code>SmolVLA-Plus</code>. That checkpoint was trained with LIBERO-Plus layout and visual randomization, which is the standard recipe people reach for when a policy overfits. Yet six centimeters off spawn it drops even harder than vanilla <code>SmolVLA</code>. Randomizing backgrounds, textures, and clutter does not teach a policy how to reach an object in table regions the demonstrations never covered.</p>
+
+<h2>Safe zones are lopsided, not circles</h2>
+
+<p>Standard robustness benchmarks usually summarize spatial generalization with a single radius or an average over uniform jitter. Mapping full 2D grids across the tabletop shows that the reality is much stranger than a shrinking circle around the spawn point.</p>
+
+<figure>
+  <img src="/blog/when-a-robot-ignores-its-own-gripper-sensor/assets/figures/spatial-basins-5vla.png" alt="3x5 grid of 2D tabletop recovery heatmaps from -12 to +12 cm across three LIBERO tasks and five VLAs, overlaid with dashed cyan 50-init spawn boxes." loading="lazy" decoding="async" width="2304" height="1408">
+  <figcaption>Dense 2D recovery grids (-12 to +12 cm at 4 cm spacing, bit-identical robot pose, 3 scenes per cell). Dashed cyan boxes show the full 50-init LIBERO spawn region; X marks obstacle-blocked cells.</figcaption>
+</figure>
+
+<p>Every policy carves out its own lopsided safe zone. On the soup can, <code>X-VLA</code> only works inside a tiny island touching the spawn point while <code>VLA-JEPA</code> covers most of the reachable table. On the open-table bowl, <code>SmolVLA</code> succeeds cleanly to the northeast and drops to zero to the southwest, while <code>pi0.5</code> leans the opposite way. Part of the shared left-right tilt across all five models likely reflects arm reach and scene geometry, yet permutation checks confirm that every model is more directional than chance alone, and held-out runs across 20 new scenes and two seeds replicate all six policy-by-direction contrasts.</p>
+
+<p>One easy objection on the cluttered bowl task is language confusion: the table holds two black bowls and the prompt asks for "the black bowl between the plate and the ramekin," so shifting the target bowl might simply make the prompt false. Deleting the second bowl and changing the prompt to "pick up the black bowl and place it on the plate" did help <code>pi0.5</code> and <code>SmolVLA</code>, confirming that clutter and wording played a role. For <code>X-VLA</code>, removing the second bowl and neutralizing the prompt made its north-south cliff even steeper. The dead zone was baked into its spatial-visual mapping, not caused by picking the wrong bowl.</p>
+
+<h2>What robotics already knows, and what is new here</h2>
+
+<p>None of this claims to discover that VLAs overfit LIBERO coordinates. That issue is well documented across 2026 benchmarks: <a href="https://www.openaccess.thecvf.com/content/CVPR2026/papers/Fei_LIBERO-Plus_A_Progressive_Robustness_Benchmark_for_Visual-Language-Action_Models_CVPR_2026_paper.pdf" rel="noopener">LIBERO-Plus (CVPR 2026)</a>, <a href="https://www.roboticsproceedings.org/rss22/p097.pdf" rel="noopener">LIBERO-X (RSS 2026)</a>, <a href="https://arxiv.org/html/2510.03827v2" rel="noopener">LIBERO-PRO</a>, and <a href="https://arxiv.org/abs/2610.24587" rel="noopener">LIBERO-Pro2.0</a> all show sharp drops and ranking reversals when objects move off spawn. <a href="https://arxiv.org/html/2612.21161" rel="noopener">Shen et al. (December 2026)</a> analyze how fixed-spot demos induce coordinate memorization, and <a href="https://arxiv.org/abs/2607.15714" rel="noopener">AC-VLA (July 2026)</a> shows that blacking out the wrist camera collapses <code>pi0.5</code> across LIBERO.</p>
+
+<p>What stands out from these runs is the narrower mechanistic piece: on a completely unshifted scene, a 1.34 mm open-gripper tolerance breaks <code>pi0.5</code> strictly through 1.3% of wrist-camera pixels while its own joint-state tokens do nothing. Pair that with the 2D basin maps and the same lesson shows up at two different scales, millimeters on the fingers and centimeters on the table.</p>
+
+<h2>Limits and what to test before deployment</h2>
+
+<p>All rollouts ran in MuJoCo simulation across five public checkpoints (including two SmolVLA variants) that differ in backbone, data, scale, and action space. Because those factors vary together, these maps do not prove that world-model pretraining is what gave <code>VLA-JEPA</code> wider basins, and we have not yet reproduced the visual gripper cliff on a physical Franka arm. On <code>pi0.5</code>, the cliff showed up on the soup can and not on the two bowl tasks; verifying why those wrist pixels trigger a lateral yank would require inspecting the training demonstrations directly.</p>
+
+<p>Still, the engineering takeaways are concrete:</p>
+
+<ul>
+  <li><strong>Perturb the robot itself on clean scenes.</strong> Before trusting a VLA on hardware, shift its initial open-gripper stop and wrist-camera framing by a couple of millimeters on an otherwise nominal setup. Real grippers have mechanical slack and pad wear; if a wrist-camera shortcut can override accurate joint encoders in simulation, it can fail silently on a real arm.</li>
+  <li><strong>Map a quick 2D offset grid instead of trusting reset averages.</strong> Two checkpoints that tie on standard evaluation can differ wildly a few centimeters away, and visual or layout randomization does not automatically widen narrow spatial support.</li>
+</ul>
+
+<details style="margin-top: 28px; padding: 12px 16px; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 8px;">
+  <summary style="cursor: pointer; font-weight: 600;">Exact numbers, statistical checks, and archive notes</summary>
+  <ul style="margin-top: 12px;">
+    <li><strong>Home-retract component splice (<code>pi0.5</code>, soup can, n = 12, bit-identical object):</strong> raw MoveJ home (79.72 mm opening) 0/12; fix velocities 0/12; fix arm joints 1/12; fix object pose 1/12; fix robot velocities 3/12; fix gripper joints only (79.72 to 77.46 mm) 11/12 (91.7%); exact reset 12/12.</li>
+    <li><strong>2x2 causal state vs. vision splice (<code>pi0.5</code>, soup can, 20 scenes x 2 seeds = 40 rollouts per cell):</strong> default 77.46 mm: 35/40 (87.5%, dy0 = -0.0547); state-only +1.34 mm: 35/40 (87.5%, dy0 = -0.0543); vision-only +1.34 mm: 12/40 (30.0%, dy0 = -0.5440); both +1.34 mm: 15/40 (37.5%, dy0 = -0.5440); state-only +2.26 mm: 35/40 (87.5%, dy0 = -0.0536); vision-only +2.26 mm: 8/40 (20.0%, dy0 = -0.5183); both +2.26 mm: 8/40 (20.0%, dy0 = -0.5168). Token inspection confirmed 4 PaliGemma state token IDs changed at +1.34 mm and 2 at +2.26 mm.</li>
+    <li><strong>Clean-start gripper sweep across 5 VLAs (3 tasks, 6 widths, 10 scenes/cell):</strong> <code>VLA-JEPA</code> 180/180 (100.0%); <code>X-VLA</code> 179/180 (99.4%, 60/60 on soup); <code>SmolVLA</code> soup 90% to 70%; <code>SmolVLA-Plus</code> soup 80% to 30% at +1.34 mm (Fisher exact p = 0.07); <code>pi0.5</code> soup 100% to 10% at +1.34 mm, bowls 90% to 100% across all widths.</li>
+    <li><strong>12-task, 4-suite spatial audit (6 scenes/task, 1 seed, 520 steps on <code>libero_10</code>):</strong> clean vs. 6 cm off-center macro averages: <code>VLA-JEPA</code> 97.2% to 77.5%; <code>X-VLA</code> 97.2% to 35.2% (gap +42.3 pp, task-bootstrap 95% CI [+23.1, +61.3]); <code>pi0.5</code> 94.4% to 55.8%; <code>SmolVLA</code> 84.7% to 26.6%; <code>SmolVLA-Plus</code> 86.1% to 20.7%. Within-scene direction-shuffle permutation tests (2,000 perms) confirmed above-chance directional spread for all five policies (p &lt;= 0.0015).</li>
+    <li><strong>Held-out replication (20 scenes <code>init_id 20..39</code> x 2 seeds, 6 contrasts fixed in code before evaluation, Holm-Bonferroni corrected):</strong> soup off-center <code>VLA-JEPA - X-VLA</code> +81.9 pp [+75.6, +88.1] (p<sub>holm</sub> = 0.0006); soup N-S <code>pi0.5 vs. SmolVLA</code> +78.8 pp [+57.5, +98.8] (p<sub>holm</sub> = 0.0006); center bowl SW-NE <code>pi0.5 vs. SmolVLA</code> +101.3 pp [+82.5, +121.3] (p<sub>holm</sub> = 0.0006); <code>sp0</code> original N-S <code>X-VLA vs. VLA-JEPA</code> +50.0 pp [+20.0, +80.0] (p<sub>holm</sub> = 0.0069, both North); single-bowl neutral-prompt control <code>X-VLA vs. VLA-JEPA</code> +55.0 pp [+35.0, +75.0] (p<sub>holm</sub> = 0.0008) and <code>X-VLA vs. pi0.5</code> +77.5 pp [+57.5, +95.0] (p<sub>holm</sub> = 0.0006, <code>X-VLA</code> N-S cliff widened from +67.5 to +77.5 pp).</li>
+  </ul>
+</details>

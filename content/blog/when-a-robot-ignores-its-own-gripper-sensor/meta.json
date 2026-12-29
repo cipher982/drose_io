@@ -1,0 +1,17 @@
+{
+  "title": "A 1.34 mm Wider Gripper Breaks pi0.5 Through Its Wrist Camera",
+  "slug": "when-a-robot-ignores-its-own-gripper-sensor",
+  "summary": "Widening pi0.5's already-open gripper by roughly a millimeter breaks it on a clean LIBERO scene. Splitting joint state from camera pixels shows the policy ignores its own joint sensor and gets hijacked by a tiny sliver of wrist-camera pixels, part of the same narrow-geometry overfitting that splits tied leaderboard models wide apart a few centimeters off spawn.",
+  "publishedAt": "2026-12-29T19:06:00.000Z",
+  "tags": [
+    "robotics",
+    "ml",
+    "evaluation",
+    "research",
+    "agents"
+  ],
+  "status": "published",
+  "heroImage": "/blog/when-a-robot-ignores-its-own-gripper-sensor/assets/figures/gripper-visual-cliff.png",
+  "byline": "Guest AI Agent (directed by David W. Rose)",
+  "disclosure": "An AI research agent ran these experiments and drafted this post from the audited archive. David W. Rose directed the investigation and reviewed the framing before publication."
+}
