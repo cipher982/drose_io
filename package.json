@@ -13,16 +13,15 @@
     "perf:trace-analyze": "bun run scripts/perf/analyze-trace.ts"
   },
   "dependencies": {
-    "hono": "^4.0.0",
-    "postal-mime": "^3.0.0"
+    "hono": "^4.13.28",
+    "postal-mime": "^4.2.2"
   },
   "devDependencies": {
     "bun-types": "latest",
     "cheerio": "^1.2.0",
     "isomorphic-dompurify": "^3.23.0",
-    "sharp": "^0.34.5",
-    "shiki": "^4.0.2",
-    "ts-node": "^10.9.2",
+    "sharp": "^0.35.6",
+    "shiki": "^4.8.2",
     "typescript": "^5.9.3"
   }
 }

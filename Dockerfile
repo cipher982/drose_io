@@ -1,11 +1,14 @@
-FROM oven/bun:1 as base
+FROM oven/bun:1 AS base
 WORKDIR /app
+
+# The base image lags Debian's security updates
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 # Copy package files
 COPY package.json bun.lock ./
 
-# Install dependencies
-RUN bun install --frozen-lockfile
+# Runtime dependencies only; the rest is for local scripts
+RUN bun install --frozen-lockfile --production
 
 # Copy source code and scripts
 COPY server ./server
